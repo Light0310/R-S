@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { apiUrl } from '../utils/api';
+import { Language } from '../types';
 import { 
   Play, 
   Loader2, 
@@ -45,7 +47,7 @@ interface SearchQuery {
 
 export default function SecretSeoAdmin() {
   const [adminToken, setAdminToken] = useState(() => {
-    return localStorage.getItem('redstream_admin_token') || 'redstream_secret_2026';
+    return localStorage.getItem('redstream_admin_token') || '';
   });
   const [isTokenSaved, setIsTokenSaved] = useState(() => {
     return !!localStorage.getItem('redstream_admin_token');
@@ -56,6 +58,7 @@ export default function SecretSeoAdmin() {
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [lastGeneratedSlug, setLastGeneratedSlug] = useState<string | null>(null);
+  const [lastGeneratedLang, setLastGeneratedLang] = useState<Language>('en');
 
   // Data Loading States
   const [dataLoading, setDataLoading] = useState(false);
@@ -65,8 +68,9 @@ export default function SecretSeoAdmin() {
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
   const [generationLoading, setGenerationLoading] = useState(false);
 
-  // Custom AI Topic Generation Input
+  // Custom AI Topic & Language Controls
   const [customTopic, setCustomTopic] = useState('');
+  const [selectedLang, setSelectedLang] = useState<Language>('en');
 
   // Add Query State
   const [newQuery, setNewQuery] = useState('');
@@ -76,6 +80,7 @@ export default function SecretSeoAdmin() {
   const [activeTab, setActiveTab] = useState<'articles' | 'generator' | 'queries' | 'links'>('articles');
   const [queryFilter, setQueryFilter] = useState<string>('all');
   const [blogSearch, setBlogSearch] = useState('');
+  const [blogLangFilter, setBlogLangFilter] = useState<'all' | Language>('all');
 
   // Edit/Delete Article States
   const [editingPost, setEditingPost] = useState<any>(null);
@@ -86,15 +91,52 @@ export default function SecretSeoAdmin() {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const topicSuggestions = [
-    'How to Fix IPTV Buffering & Freezing in 2026',
-    'Best IPTV Players for Android TV & Firestick',
-    'Complete Setup Guide for IPTV on Samsung Smart TV',
-    'How to Watch Premier League & Champions League in 4K',
-    'TiviMate Premium Setup and Optimization Guide',
-    'IPTV vs Cable TV: Cost and Quality Comparison 2026',
-    'How to Configure IPTV on Apple TV and iOS Devices'
+  const adminLanguages: { code: Language; label: string }[] = [
+    { code: 'en', label: 'EN — English' },
+    { code: 'fr', label: 'FR — Français' },
+    { code: 'ar', label: 'AR — العربية' },
+    { code: 'es', label: 'ES — Español' },
+    { code: 'de', label: 'DE — Deutsch' },
+    { code: 'nl', label: 'NL — Nederlands' },
+    { code: 'ru', label: 'RU — Русский' },
   ];
+
+  const topicSuggestionsByLang: Record<Language, string[]> = {
+    en: [
+      'How to Fix IPTV Buffering & Freezing in 2026',
+      'TiviMate Premium Setup and Optimization Guide',
+      'Best Streaming Devices for 4K Live Sports (2026)',
+      'Complete Setup Guide for Samsung Smart TV & LG webOS',
+    ],
+    fr: [
+      'Comment configurer IPTV Smarters Pro sur Samsung Smart TV 2026',
+      'Meilleurs réglages TiviMate anti-coupure sur Firestick 4K Max',
+      'Regarder la Ligue des Champions en 4K HDR sans mise en mémoire tampon',
+    ],
+    ar: [
+      'أفضل إعدادات تشغيل 4K بدون تقطيع على شاشات سامسونج و LG',
+      'شرح ضبط تطبيق TiviMate و IBO Player على أجهزة Android TV',
+      'مقارنة أفضل أجهزة البث 4K لمشاهدة المباريات المباشرة 2026',
+    ],
+    es: [
+      'Cómo configurar TiviMate e IPTV Smarters en Smart TV Samsung y LG',
+      'Solucionar cortes y buffering en Firestick 4K durante fútbol en directo',
+    ],
+    de: [
+      'TiviMate & IBO Player optimal auf Fire TV Stick 4K Max einrichten (2026)',
+      '4K Live-Sport ohne Ruckeln auf Samsung Tizen und LG webOS',
+    ],
+    nl: [
+      'TiviMate en IBO Player instellen op Smart TV voor 4K live sport (2026)',
+      'Buffering oplossen op Firestick 4K en Android TV',
+    ],
+    ru: [
+      'Настройка TiviMate и IPTV Smarters Pro на Samsung Smart TV в 2026 году',
+      'Как убрать буферизацию при просмотре 4K спорта на Firestick 4K',
+    ],
+  };
+
+  const topicSuggestions = topicSuggestionsByLang[selectedLang] || topicSuggestionsByLang.en;
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -158,9 +200,9 @@ export default function SecretSeoAdmin() {
     const oldCover = editingPost.cover_image;
     setEditingPost({ ...editingPost, cover_image: 'generating' });
     try {
-      const res = await fetch('/api/seo/generate-image', { credentials: 'include',
+      const res = await fetch(apiUrl('/api/seo/generate-image'), { credentials: 'include',
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-token': 'redstream_secret_2026' },
+        headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
         body: JSON.stringify({ title: editingPost.title })
       });
       const data = await res.json();
@@ -183,7 +225,7 @@ export default function SecretSeoAdmin() {
     setDataError('');
     try {
       // 1. Fetch queries & link targets
-      const resultsResponse = await fetch('/api/seo/results', { credentials: 'include',
+      const resultsResponse = await fetch(apiUrl('/api/seo/results'), { credentials: 'include',
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -197,8 +239,8 @@ export default function SecretSeoAdmin() {
         setQueries(data.queries || []);
       }
 
-      // 2. Fetch all blog posts (disk files + JSON + DB)
-      const blogResponse = await fetch('/api/seo/blog-posts', { credentials: 'include',
+      // 2. Fetch all blog posts across all languages (disk files + JSON + DB)
+      const blogResponse = await fetch(apiUrl('/api/seo/blog-posts?lang=all'), { credentials: 'include',
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -226,7 +268,7 @@ export default function SecretSeoAdmin() {
     setLastGeneratedSlug(null);
 
     try {
-      const response = await fetch('/api/seo/generate-content', { credentials: 'include',
+      const response = await fetch(apiUrl('/api/seo/generate-content'), { credentials: 'include',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -234,7 +276,8 @@ export default function SecretSeoAdmin() {
         },
         body: JSON.stringify({
           topic: topicToUse?.trim() || undefined,
-          query: topicToUse?.trim() || undefined
+          query: topicToUse?.trim() || undefined,
+          lang: selectedLang,
         }),
       });
 
@@ -248,6 +291,7 @@ export default function SecretSeoAdmin() {
       setMessage(data.message || 'AI Blog article generated and published successfully!');
       if (data.post?.slug) {
         setLastGeneratedSlug(data.post.slug);
+        setLastGeneratedLang((data.post.lang as Language) || selectedLang);
       }
       setCustomTopic('');
       setActiveTab('articles');
@@ -267,7 +311,7 @@ export default function SecretSeoAdmin() {
     setLoading(true);
     setActionError('');
     try {
-      const response = await fetch(`/api/seo/blog-posts/${editingPost.id || editingPost.slug}`, { credentials: 'include',
+      const response = await fetch(apiUrl(`/api/seo/blog-posts/${editingPost.id || editingPost.slug}`), { credentials: 'include',
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -278,7 +322,14 @@ export default function SecretSeoAdmin() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Failed to update post');
       
-      setBlogPosts(prev => prev.map(p => (p.slug === editingPost.slug || p.id === editingPost.id) ? (data.post || editingPost) : p));
+      setBlogPosts(prev =>
+        prev.map(p =>
+          ((p.slug === editingPost.slug && (p.lang || 'en') === (editingPost.lang || 'en')) ||
+            (editingPost.id && p.id === editingPost.id))
+            ? (data.post || editingPost)
+            : p
+        )
+      );
       setEditingPost(null);
       setStatus('success');
       setMessage(`Post "${editingPost.title}" updated successfully!`);
@@ -296,7 +347,7 @@ export default function SecretSeoAdmin() {
     setDeletingPostId(String(idOrSlug));
     setActionError('');
     try {
-      const response = await fetch(`/api/seo/blog-posts/${idOrSlug}`, { credentials: 'include',
+      const response = await fetch(apiUrl(`/api/seo/blog-posts/${idOrSlug}`), { credentials: 'include',
         method: 'DELETE',
         headers: {
           'x-admin-token': adminToken,
@@ -322,7 +373,7 @@ export default function SecretSeoAdmin() {
     setMessage('');
 
     try {
-      const response = await fetch('/api/seo/run-search', { credentials: 'include',
+      const response = await fetch(apiUrl('/api/seo/run-search'), { credentials: 'include',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -359,7 +410,7 @@ export default function SecretSeoAdmin() {
     setMessage('');
 
     try {
-      const response = await fetch('/api/seo/add-query', { credentials: 'include',
+      const response = await fetch(apiUrl('/api/seo/add-query'), { credentials: 'include',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -436,14 +487,19 @@ export default function SecretSeoAdmin() {
 
   // Filtered blog posts
   const filteredBlogPosts = React.useMemo(() => {
-    if (!blogSearch.trim()) return blogPosts;
-    const s = blogSearch.toLowerCase();
-    return blogPosts.filter(p => 
-      (p.title || '').toLowerCase().includes(s) || 
-      (p.slug || '').toLowerCase().includes(s) ||
-      (p.description || '').toLowerCase().includes(s)
-    );
-  }, [blogPosts, blogSearch]);
+    const s = blogSearch.trim().toLowerCase();
+    return blogPosts.filter(p => {
+      const postLang = (p.lang || 'en') as Language;
+      if (blogLangFilter !== 'all' && postLang !== blogLangFilter) return false;
+      if (!s) return true;
+      return (
+        (p.title || '').toLowerCase().includes(s) ||
+        (p.slug || '').toLowerCase().includes(s) ||
+        (p.description || '').toLowerCase().includes(s) ||
+        postLang.includes(s)
+      );
+    });
+  }, [blogPosts, blogSearch, blogLangFilter]);
 
   return (
     <div className="min-h-screen bg-[#070707] text-white font-sans selection:bg-[#FF1E27] selection:text-white">
@@ -534,7 +590,7 @@ export default function SecretSeoAdmin() {
                   className="w-full px-4 py-3 bg-white/5 border border-white/10 rounded-xl focus:border-[#FF1E27]/50 focus:ring-1 focus:ring-[#FF1E27]/30 outline-none text-sm transition-all placeholder-gray-600"
                 />
                 <p className="text-[10px] text-gray-500">
-                  Default token: <code className="text-gray-400 font-mono bg-white/5 px-1 py-0.5 rounded">redstream_secret_2026</code>
+                  Matches the <code className="text-gray-400 font-mono bg-white/5 px-1 py-0.5 rounded">ADMIN_SECRET</code> server environment variable.
                 </p>
               </div>
 
@@ -634,9 +690,30 @@ export default function SecretSeoAdmin() {
 
               {/* Custom Topic Generator Form */}
               <div className="space-y-3 pt-4 border-t border-white/5">
-                <label className="text-xs font-bold text-gray-300 uppercase tracking-wider block">
-                  Generate Article on Any Custom Keyword / Topic:
-                </label>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-gray-300 uppercase tracking-wider block">
+                    Generate Article on Any Custom Keyword / Topic:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <label htmlFor="admin-target-lang" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                      <Globe size={12} className="text-[#FF1E27]" />
+                      Language:
+                    </label>
+                    <select
+                      id="admin-target-lang"
+                      value={selectedLang}
+                      onChange={(e) => setSelectedLang(e.target.value as Language)}
+                      disabled={generationLoading}
+                      className="bg-[#0a0a0a] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
+                    >
+                      {adminLanguages.map((langOpt) => (
+                        <option key={langOpt.code} value={langOpt.code}>
+                          {langOpt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="relative flex-1">
                     <input
@@ -703,12 +780,12 @@ export default function SecretSeoAdmin() {
                     {lastGeneratedSlug && (
                       <div className="pt-2">
                         <a
-                          href={`/en/blog/${lastGeneratedSlug}`}
+                          href={`/${lastGeneratedLang}/blog/${lastGeneratedSlug}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-xs bg-green-500/20 hover:bg-green-500/30 text-green-300 font-bold px-3 py-1.5 rounded-lg transition-colors border border-green-500/30"
                         >
-                          <Eye size={13} /> View Published Article Live ({`/en/blog/${lastGeneratedSlug}`})
+                          <Eye size={13} /> View Published Article Live ({`/${lastGeneratedLang}/blog/${lastGeneratedSlug}`})
                         </a>
                       </div>
                     )}
@@ -756,13 +833,26 @@ export default function SecretSeoAdmin() {
               </div>
 
               {activeTab === 'articles' && (
-                <div className="w-full sm:w-64">
+                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                  <select
+                    aria-label="Filter articles by language"
+                    value={blogLangFilter}
+                    onChange={(e) => setBlogLangFilter(e.target.value as 'all' | Language)}
+                    className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27]"
+                  >
+                    <option value="all">All Languages</option>
+                    {adminLanguages.map((langOpt) => (
+                      <option key={langOpt.code} value={langOpt.code}>
+                        {langOpt.label}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="text"
                     value={blogSearch}
                     onChange={(e) => setBlogSearch(e.target.value)}
                     placeholder="Search articles..."
-                    className="w-full px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27]"
+                    className="w-full sm:w-64 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27]"
                   />
                 </div>
               )}
@@ -786,14 +876,19 @@ export default function SecretSeoAdmin() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4">
-                    {filteredBlogPosts.map((post) => (
+                    {filteredBlogPosts.map((post) => {
+                      const postLang = post.lang || 'en';
+                      return (
                       <div 
-                        key={post.id || post.slug} 
+                        key={`${postLang}-${post.id || post.slug}`} 
                         className="bg-[#0f0f0f] border border-white/5 hover:border-white/15 rounded-2xl p-5 space-y-3 transition-all hover:bg-[#121212]"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                           <div className="space-y-1.5 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-[10px] font-extrabold uppercase bg-white/5 border border-white/15 text-gray-200 px-2 py-0.5 rounded-md">
+                                {postLang.toUpperCase()}
+                              </span>
                               <h3 className="text-base font-bold text-gray-100 leading-snug">
                                 {post.title}
                               </h3>
@@ -804,12 +899,12 @@ export default function SecretSeoAdmin() {
 
                             <div className="flex items-center gap-3 text-xs text-gray-500 font-mono">
                               <a
-                                href={`/en/blog/${post.slug}`}
+                                href={`/${postLang}/blog/${post.slug}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-[#FF1E27] hover:underline flex items-center gap-1"
                               >
-                                /en/blog/{post.slug}
+                                /{postLang}/blog/{post.slug}
                                 <ExternalLink size={12} />
                               </a>
                               {post.date && <span>• {post.date}</span>}
@@ -818,7 +913,7 @@ export default function SecretSeoAdmin() {
 
                           <div className="flex items-center gap-2 flex-shrink-0">
                             <a
-                              href={`/en/blog/${post.slug}`}
+                              href={`/${postLang}/blog/${post.slug}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="flex items-center gap-1.5 text-xs bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg border border-white/5 transition-colors"
@@ -870,7 +965,8 @@ export default function SecretSeoAdmin() {
                           </div>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>

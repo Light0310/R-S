@@ -4,7 +4,7 @@ date: "2026-07-05"
 author: "Expert RedStream"
 tags: ["Samsung", "Smart TV", "Configuration", "IPTV"]
 description: "Découvrez comment configurer facilement votre abonnement IPTV sur votre téléviseur Samsung Smart TV sous Tizen OS. Streaming 4K fluide et sans coupures."
-cover_image: "/samsung_streaming_guide.svg"
+cover_image: "/samsung_iptv_guide.svg"
 ---
 
 # Comment configurer l'IPTV sur Samsung Smart TV (Guide 2026)

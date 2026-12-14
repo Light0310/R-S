@@ -1,0 +1,8 @@
+{
+  "firestore": {
+    "databaseId": "ai-studio-redstreamiptv-cd67a665-758a-4116-a3b6-3dd89d50271f",
+    "rules": "firestore.rules",
+    "edition": "ENTERPRISE",
+    "dataAccessMode": "FIRESTORE_NATIVE"
+  }
+}

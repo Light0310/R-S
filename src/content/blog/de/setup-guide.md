@@ -4,7 +4,7 @@ date: "2026-07-01"
 author: "RedStream Support-Team"
 tags: ["Setup", "IPTV", "Streaming", "Smart TV"]
 description: "Vollständige Schritt-für-Schritt-Anleitung zur Einrichtung Ihres RedStream IPTV-Abonnements auf Smart TV, Firestick, Android und Apple TV mit 0% Ruckeln."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # Ultimative IPTV-Einrichtungsanleitung für alle Geräte

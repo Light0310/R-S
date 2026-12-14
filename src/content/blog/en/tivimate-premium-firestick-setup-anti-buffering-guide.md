@@ -4,7 +4,7 @@ date: "2026-09-23"
 author: "RedStream Engineering Team"
 tags: ["TiviMate Premium", "Firestick 4K", "IPTV Setup", "Anti-Buffering", "EPG Guide", "Streaming Guide"]
 description: "Master TiviMate IPTV Player on Firestick 4K in 2026. Step-by-step setup guide for Xtream Codes, Electronic Program Guide (EPG), and buffer-free 4K sports streaming."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # TiviMate Premium on Firestick: The Definitive Setup & Optimization Guide (2026)

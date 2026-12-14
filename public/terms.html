@@ -6,89 +6,96 @@
   <title>Terms of Service | RedStream™</title>
   <meta name="robots" content="index, follow">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #000;
-      color: #e5e7eb;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #060608;
+      color: #e4e4e7;
       margin: 0;
       padding: 0;
       line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
     }
     .header {
-      background-color: #080808;
-      padding: 20px 40px;
-      border-bottom: 1px solid #1f2937;
+      background-color: rgba(6, 6, 8, 0.9);
+      backdrop-filter: blur(12px);
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .header-inner {
+      max-width: 900px;
+      margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
     .logo {
-      color: #fff;
-      font-weight: 700;
-      font-size: 24px;
-      text-decoration: none;
-    }
-    .logo span {
-      color: #e50914;
-    }
-    .container {
-      max-width: 800px;
-      margin: 60px auto;
-      padding: 0 20px;
-    }
-    h1 {
-      color: #fff;
-      font-size: 36px;
-      margin-bottom: 10px;
-    }
-    .date {
-      color: #9ca3af;
-      font-size: 14px;
-      margin-bottom: 40px;
-    }
-    h2 {
-      color: #fff;
+      color: #ffffff;
+      font-weight: 800;
       font-size: 20px;
-      margin-top: 40px;
-      margin-bottom: 15px;
-    }
-    p {
-      margin-bottom: 20px;
-      color: #d1d5db;
-    }
-    a {
-      color: #e50914;
       text-decoration: none;
+      letter-spacing: -0.02em;
     }
-    a:hover {
-      text-decoration: underline;
+    .logo span { color: #FF1E27; }
+    .back-link {
+      color: #a1a1aa;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
+    .back-link:hover { color: #ffffff; border-color: rgba(255, 30, 39, 0.5); }
+    .container {
+      max-width: 820px;
+      margin: 48px auto;
+      padding: 0 20px 60px;
+    }
+    .card {
+      background: #0e0e13;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 36px 28px;
+    }
+    h1 { color: #ffffff; font-size: 32px; font-weight: 800; margin: 0 0 8px; letter-spacing: -0.02em; }
+    .date { color: #71717a; font-size: 13px; margin: 0 0 32px; }
+    h2 { color: #ffffff; font-size: 18px; font-weight: 700; margin: 32px 0 12px; }
+    p { color: #d4d4d8; font-size: 15px; margin-bottom: 16px; }
+    a.inline { color: #FF4D54; text-decoration: underline; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <a href="/" class="logo">Red<span>Stream</span></a>
-    <a href="/">Back to Home</a>
-  </div>
-  <div class="container">
-    <h1>Terms of Service</h1>
-    <p class="date">Last updated: September 2026</p>
+  <header class="header">
+    <div class="header-inner">
+      <a href="/" class="logo">Red<span>Stream</span></a>
+      <a href="/" class="back-link">← Back to Home</a>
+    </div>
+  </header>
+  <main class="container">
+    <div class="card">
+      <h1>Terms of Service</h1>
+      <p class="date">Last updated: September 2026</p>
 
-    <h2>1. Acceptance of Terms</h2>
-    <p>By accessing and using RedStream services, you accept and agree to be bound by the terms and provision of this agreement. In addition, when using these particular services, you shall be subject to any posted guidelines or rules applicable to such services.</p>
+      <h2>1. Acceptance of Terms</h2>
+      <p>By accessing and using RedStream™ services, you agree to be bound by these Terms of Service and any applicable guidelines published on the site.</p>
 
-    <h2>2. Description of Service</h2>
-    <p>RedStream provides premium media streaming infrastructure, routing, and software solutions. We act solely as a technology provider and network routing service to ensure high-uptime delivery of data streams.</p>
+      <h2>2. Description of Service</h2>
+      <p>RedStream™ provides streaming configuration, routing optimization, and player setup assistance for compatible Smart TV, Firestick, Apple TV, Android, and desktop applications.</p>
 
-    <h2>3. Copyright & DMCA</h2>
-    <p>RedStream respects the intellectual property of others, and we ask our users to do the same. RedStream has no responsibility for content on other web sites that you may find or access when using RedStream's products or services. Material available on or through other web sites may be protected by copyright and the intellectual property laws of the United States and/or other countries. RedStream strictly abides by the Digital Millennium Copyright Act (DMCA).</p>
+      <h2>3. Copyright &amp; DMCA</h2>
+      <p>RedStream™ respects intellectual property rights and does not host, upload, or store media files on our servers. All third-party trademarks and channel names belong to their respective owners.</p>
 
-    <h2>4. Acceptable Use Policy</h2>
-    <p>You agree not to use the Service for any unlawful purpose or in any way that could damage, disable, overburden, or impair the Service. Account sharing is strictly monitored; multiple IPs connecting simultaneously on a single-connection plan will result in immediate suspension without refund.</p>
+      <h2>4. Acceptable Use Policy</h2>
+      <p>Standard single-screen subscriptions permit one active concurrent connection at a time. Simultaneous streaming from multiple IP addresses on a single-device plan may trigger automatic suspension; upgrade to a 2-Screen package if you require concurrent viewing.</p>
 
-    <h2>5. Disclaimer of Warranties</h2>
-    <p>Your use of the service is at your sole risk. The service is provided on an "as is" and "as available" basis. We do not warrant that the service will be uninterrupted, timely, secure, or error-free.</p>
-  </div>
+      <h2>5. Disclaimer of Warranties</h2>
+      <p>Services are provided on an "as is" and "as available" basis. While we maintain 99.9% uptime SLA targets across our routing nodes, uninterrupted third-party ISP availability cannot be guaranteed under all network conditions.</p>
+
+      <h2>6. Support &amp; Contact</h2>
+      <p>For questions about these Terms or subscription assistance, contact our 24/7 team directly on <a href="https://wa.me/212694843943" class="inline" target="_blank" rel="noopener noreferrer">WhatsApp Support (+212 694-843943)</a>.</p>
+    </div>
+  </main>
 </body>
 </html>

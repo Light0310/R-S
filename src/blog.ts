@@ -19,12 +19,14 @@ export function parseMarkdown(rawContent: string): { frontmatter: any; content: 
   const frontmatterRegex = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
   const match = rawContent.match(frontmatterRegex);
 
-  const defaultFrontmatter = {
+  const defaultFrontmatter: Record<string, any> = {
     title: 'Untitled Post',
     date: new Date().toISOString().split('T')[0],
     author: 'Admin',
     tags: [] as string[],
     description: '',
+    cover_image: undefined,
+    coverImage: undefined,
   };
 
   if (!match) {
@@ -51,12 +53,12 @@ export function parseMarkdown(rawContent: string): { frontmatter: any; content: 
           frontmatter.tags = val
             .slice(1, -1)
             .split(',')
-            .map((t) => t.trim())
+            .map((t) => t.trim().replace(/^['"]|['"]$/g, ''))
             .filter(Boolean);
         } else {
           frontmatter.tags = val
             .split(',')
-            .map((t) => t.trim())
+            .map((t) => t.trim().replace(/^['"]|['"]$/g, ''))
             .filter(Boolean);
         }
       } else {
@@ -101,7 +103,7 @@ export function loadBlogPosts(): BlogPost[] {
       tags: frontmatter.tags || [],
       description: frontmatter.description || '',
       content,
-      cover_image: frontmatter.cover_image,
+      cover_image: frontmatter.cover_image || frontmatter.coverImage,
       readingTime,
     });
   }

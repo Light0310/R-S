@@ -6,88 +6,98 @@
   <title>Refund Policy | RedStream™</title>
   <meta name="robots" content="index, follow">
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
     body {
-      font-family: 'Inter', sans-serif;
-      background-color: #000;
-      color: #e5e7eb;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #060608;
+      color: #e4e4e7;
       margin: 0;
       padding: 0;
       line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
     }
     .header {
-      background-color: #080808;
-      padding: 20px 40px;
-      border-bottom: 1px solid #1f2937;
+      background-color: rgba(6, 6, 8, 0.9);
+      backdrop-filter: blur(12px);
+      padding: 18px 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .header-inner {
+      max-width: 900px;
+      margin: 0 auto;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
     .logo {
-      color: #fff;
-      font-weight: 700;
-      font-size: 24px;
-      text-decoration: none;
-    }
-    .logo span {
-      color: #e50914;
-    }
-    .container {
-      max-width: 800px;
-      margin: 60px auto;
-      padding: 0 20px;
-    }
-    h1 {
-      color: #fff;
-      font-size: 36px;
-      margin-bottom: 10px;
-    }
-    .date {
-      color: #9ca3af;
-      font-size: 14px;
-      margin-bottom: 40px;
-    }
-    h2 {
-      color: #fff;
+      color: #ffffff;
+      font-weight: 800;
       font-size: 20px;
-      margin-top: 40px;
-      margin-bottom: 15px;
-    }
-    p {
-      margin-bottom: 20px;
-      color: #d1d5db;
-    }
-    a {
-      color: #e50914;
       text-decoration: none;
+      letter-spacing: -0.02em;
     }
-    a:hover {
-      text-decoration: underline;
+    .logo span { color: #FF1E27; }
+    .back-link {
+      color: #a1a1aa;
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
+    .back-link:hover { color: #ffffff; border-color: rgba(255, 30, 39, 0.5); }
+    .container {
+      max-width: 820px;
+      margin: 48px auto;
+      padding: 0 20px 60px;
+    }
+    .card {
+      background: #0e0e13;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 20px;
+      padding: 36px 28px;
+    }
+    h1 { color: #ffffff; font-size: 32px; font-weight: 800; margin: 0 0 8px; letter-spacing: -0.02em; }
+    .date { color: #71717a; font-size: 13px; margin: 0 0 32px; }
+    h2 { color: #ffffff; font-size: 18px; font-weight: 700; margin: 32px 0 12px; }
+    p, li { color: #d4d4d8; font-size: 15px; margin-bottom: 14px; }
+    ul { padding-left: 20px; margin-bottom: 20px; }
+    a.inline { color: #FF4D54; text-decoration: underline; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <a href="/" class="logo">Red<span>Stream</span></a>
-    <a href="/">Back to Home</a>
-  </div>
-  <div class="container">
-    <h1>Refund Policy</h1>
-    <p class="date">Last updated: September 2026</p>
+  <header class="header">
+    <div class="header-inner">
+      <a href="/" class="logo">Red<span>Stream</span></a>
+      <a href="/" class="back-link">← Back to Home</a>
+    </div>
+  </header>
+  <main class="container">
+    <div class="card">
+      <h1>Refund Policy</h1>
+      <p class="date">Last updated: September 2026</p>
 
-    <h2>7-Day Money-Back Guarantee</h2>
-    <p>At RedStream, we stand behind the quality and stability of our premium streaming infrastructure. If you are not entirely satisfied with your subscription, we're here to help. You are eligible to request a full refund within <strong>7 days</strong> of your initial purchase.</p>
+      <h2>7-Day Money-Back Guarantee</h2>
+      <p>
+        At RedStream™, we stand behind our server stability and 4K stream quality. If you experience unresolved technical issues, you are eligible to request a refund within <strong>7 days</strong> of your initial subscription purchase.
+      </p>
 
-    <h2>Eligibility Conditions</h2>
-    <p>To qualify for a refund, please ensure that:</p>
-    <ul>
-      <li>You are requesting the refund within 7 days of the original transaction.</li>
-      <li>Your account has not been suspended for violating our Terms of Service (such as account sharing across multiple IPs).</li>
-      <li>You have contacted our support team via WhatsApp to allow us to troubleshoot any technical issues first.</li>
-    </ul>
+      <h2>Eligibility Conditions</h2>
+      <ul>
+        <li>Your refund request is submitted within 7 days of the original activation date.</li>
+        <li>Your account has not been suspended for violating our Terms of Service (such as multi-IP sharing on a single-screen plan).</li>
+        <li>You have contacted our support team on WhatsApp first so our technicians can troubleshoot player or DNS settings.</li>
+      </ul>
 
-    <h2>How to Request a Refund</h2>
-    <p>To initiate a refund, please contact our support team at our official WhatsApp number with your order details. Once your request is received and verified, we will process the refund to your original method of payment. Please note that it may take 5-10 business days for the funds to reflect in your account depending on your bank or payment provider.</p>
-  </div>
+      <h2>How to Request a Refund</h2>
+      <p>
+        Reach out directly to our 24/7 support desk on
+        <a href="https://wa.me/212694843943" target="_blank" rel="noopener noreferrer" class="inline">WhatsApp (+212 694-843943)</a>
+        with your order details. Approved refunds are processed back to your original payment method within 5–10 business days.
+      </p>
+    </div>
+  </main>
 </body>
 </html>

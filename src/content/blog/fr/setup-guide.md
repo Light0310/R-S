@@ -4,7 +4,7 @@ date: "2026-07-01"
 author: "Équipe Technique RedStream"
 tags: ["Configuration", "IPTV", "Streaming", "Smart TV"]
 description: "Instructions complètes étape par étape pour configurer votre abonnement IPTV RedStream sur Smart TV, Firestick, Android et Apple TV sans coupure."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # Guide de configuration IPTV ultime pour tous les appareils

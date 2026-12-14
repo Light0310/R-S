@@ -4,7 +4,7 @@ date: "2026-09-20"
 author: "RedStream Streaming Engineer"
 tags: ["Firestick", "TiviMate", "IPTV Smarters", "Downloader Codes", "Setup Guide"]
 description: "Discover the top 4 IPTV apps for Amazon Fire TV Stick in 2026 with tested Downloader direct codes, EPG configuration, and zero-buffering playback settings."
-cover_image: "/samsung_streaming_guide.svg"
+cover_image: "/samsung_iptv_guide.svg"
 ---
 
 # Best IPTV Players for Firestick in 2026 (Tested & Ranked with Direct Codes)

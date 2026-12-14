@@ -4,7 +4,7 @@ date: "2026-09-23"
 author: "Équipe Technique RedStream"
 tags: ["TiviMate", "IPTV Smarters Pro", "Firestick 4K", "Smart TV", "Anti-Coupure", "Guide Configuration"]
 description: "Tutoriel complet 2026 pour installer et configurer TiviMate et IPTV Smarters Pro sur Fire TV Stick, Samsung et LG. Optimisez votre lecteur pour un flux 4K sans saccade."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # Comment Configurer TiviMate & IPTV Smarters Pro sur Firestick & Smart TV (Guide 2026)

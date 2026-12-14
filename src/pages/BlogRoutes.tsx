@@ -6,38 +6,73 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Navigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { Language } from '../types';
+import { BlogPost, Language } from '../types';
 import { loadBlogPosts } from '../blog';
 import { translations } from '../translations';
+import { apiUrl } from '../utils/api';
 import BlogList from '../components/BlogList';
 import BlogPostComponent from '../components/BlogPost';
 
 const validLanguages: Language[] = ['en', 'ar', 'es', 'nl', 'fr', 'ru', 'de'];
 
-let globalDynamicPostsCache: any[] | null = null;
-let globalDynamicPostsPromise: Promise<any> | null = null;
+interface ApiBlogPostRecord {
+  slug: string;
+  lang?: string;
+  title: string;
+  date?: string;
+  created_at?: string;
+  author?: string;
+  tags?: string[];
+  description?: string;
+  content?: string;
+  cover_image?: string;
+}
 
-export const prefetchDynamicPosts = (forceRefresh = false) => {
-  if (globalDynamicPostsPromise && !forceRefresh) return globalDynamicPostsPromise;
-  
-  const endpoint = '/api/seo/blog-posts';
+function mapApiPost(dp: ApiBlogPostRecord, fallbackLang: Language): BlogPost {
+  const content = dp.content || '';
+  return {
+    slug: dp.slug,
+    lang: (validLanguages.includes(dp.lang as Language) ? dp.lang : fallbackLang) as Language,
+    title: dp.title,
+    date:
+      dp.date ||
+      (dp.created_at ? new Date(dp.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
+    author: dp.author || 'RedStream Engineering Team',
+    tags: Array.isArray(dp.tags) ? dp.tags : [],
+    description: dp.description || '',
+    content,
+    cover_image: dp.cover_image,
+    readingTime: Math.max(1, Math.ceil(content.trim().split(/\s+/).length / 200)),
+  };
+}
 
-  globalDynamicPostsPromise = fetch(endpoint, { credentials: 'include' })
+let globalDynamicPostsCache: Record<string, ApiBlogPostRecord[]> = {};
+let globalDynamicPostsPromise: Record<string, Promise<ApiBlogPostRecord[]>> = {};
+
+export const prefetchDynamicPosts = (lang: Language = 'en', forceRefresh = false) => {
+  if (!forceRefresh && globalDynamicPostsPromise[lang]) {
+    return globalDynamicPostsPromise[lang];
+  }
+
+  const endpoint = apiUrl(`/api/seo/blog-posts?lang=${encodeURIComponent(lang)}`);
+  const req = fetch(endpoint, { credentials: 'include' })
     .then(r => {
       if (!r.ok) throw new Error('Network response was not ok');
       return r.json();
     })
-    .then(data => {
-      globalDynamicPostsCache = data.posts || [];
-      return globalDynamicPostsCache;
+    .then((data: { posts?: ApiBlogPostRecord[] }) => {
+      const list = data.posts || [];
+      globalDynamicPostsCache[lang] = list;
+      return list;
     })
     .catch(err => {
       console.error('[Prefetch] Error loading dynamic posts:', err);
-      globalDynamicPostsPromise = null;
+      delete globalDynamicPostsPromise[lang];
       return [];
     });
-    
-  return globalDynamicPostsPromise;
+
+  globalDynamicPostsPromise[lang] = req;
+  return req;
 };
 
 export function BlogListRoute() {
@@ -45,41 +80,25 @@ export function BlogListRoute() {
   const currentLang = (validLanguages.includes(lang as Language) ? lang : 'en') as Language;
   const t = useMemo(() => translations[currentLang], [currentLang]);
   const navigate = useNavigate();
-  const [dynamicPosts, setDynamicPosts] = useState<any[]>([]);
+  const [dynamicPosts, setDynamicPosts] = useState<ApiBlogPostRecord[]>(
+    () => globalDynamicPostsCache[currentLang] || []
+  );
 
   useEffect(() => {
-    if (globalDynamicPostsCache) {
-      setDynamicPosts(globalDynamicPostsCache);
-    }
-    prefetchDynamicPosts(true).then(posts => {
+    prefetchDynamicPosts(currentLang, true).then(posts => {
       setDynamicPosts(posts);
     });
-  }, []);
+  }, [currentLang]);
 
   const combinedPosts = useMemo(() => {
-    const rawStaticPosts = loadBlogPosts().filter((post) => post.lang === currentLang);
-
-    const convertedDynamic = dynamicPosts
-      .map((dp: any) => ({
-        slug: dp.slug,
-        lang: (dp.lang || 'en') as Language,
-        title: dp.title,
-        date: dp.date || (dp.created_at ? new Date(dp.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
-        author: dp.author || 'RedStream Expert',
-        tags: dp.tags || [],
-        description: dp.description || '',
-        content: dp.content,
-        cover_image: dp.cover_image,
-        readingTime: Math.max(1, Math.ceil((dp.content || '').split(/\s+/).length / 200)),
-      }));
-
-    const dynamicForLang = convertedDynamic.filter(p => p.lang === currentLang || (currentLang === 'en' && !p.lang));
+    const rawStaticPosts = loadBlogPosts().filter(post => post.lang === currentLang);
+    const convertedDynamic = dynamicPosts.map(dp => mapApiPost(dp, currentLang));
     const dynamicSlugs = new Set(convertedDynamic.map(p => p.slug));
-    const finalStaticPosts = rawStaticPosts.filter(p => !dynamicSlugs.has(p.slug));
+    const remainingStatic = rawStaticPosts.filter(p => !dynamicSlugs.has(p.slug));
 
-    return currentLang === 'en' 
-      ? [...finalStaticPosts, ...convertedDynamic]
-      : (dynamicForLang.length > 0 ? [...finalStaticPosts, ...dynamicForLang] : finalStaticPosts);
+    return [...convertedDynamic, ...remainingStatic].sort(
+      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
+    );
   }, [currentLang, dynamicPosts]);
 
   const onNavigate = (view: string, slug?: string) => {
@@ -95,54 +114,56 @@ export function BlogListRoute() {
 }
 
 export function BlogPostRoute() {
-  const { lang, slug } = useParams<{ lang: string, slug: string }>();
+  const { lang, slug } = useParams<{ lang: string; slug: string }>();
   const currentLang = (validLanguages.includes(lang as Language) ? lang : 'en') as Language;
   const t = useMemo(() => translations[currentLang], [currentLang]);
   const navigate = useNavigate();
-  const [dynamicPost, setDynamicPost] = useState<any | null>(null);
+  const [dynamicPost, setDynamicPost] = useState<BlogPost | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const staticPostsForLang = useMemo(
+    () => loadBlogPosts().filter(p => p.lang === currentLang),
+    [currentLang]
+  );
+
   useEffect(() => {
+    let active = true;
     const fetchSingleDynamicPost = async () => {
       setLoading(true);
+      setDynamicPost(null);
       try {
-        const endpoint = `/api/seo/blog-posts/${slug}`;
+        const endpoint = apiUrl(`/api/seo/blog-posts/${encodeURIComponent(slug || '')}?lang=${encodeURIComponent(currentLang)}`);
         const response = await fetch(endpoint, { credentials: 'include' });
-        if (response.ok) {
-          const data = await response.json();
+        if (response.ok && active) {
+          const data = (await response.json()) as { success?: boolean; post?: ApiBlogPostRecord };
           if (data.success && data.post) {
-            setDynamicPost({
-              slug: data.post.slug,
-              lang: 'en' as Language,
-              title: data.post.title,
-              date: new Date(data.post.created_at).toISOString().split('T')[0],
-              author: 'RedStream Admin',
-              tags: data.post.tags || [],
-              description: data.post.description || '',
-              content: data.post.content,
-              cover_image: data.post.cover_image,
-              readingTime: Math.max(1, Math.ceil((data.post.content || '').split(/\s+/).length / 200)),
-            });
+            setDynamicPost(mapApiPost(data.post, currentLang));
           }
         }
       } catch (err) {
         console.error('[BlogPost] Error fetching dynamic post:', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchSingleDynamicPost();
+    return () => {
+      active = false;
+    };
   }, [slug, currentLang]);
 
   const activePost = useMemo(() => {
-    const staticPost = loadBlogPosts().find((p) => p.slug === slug && p.lang === currentLang);
-    return dynamicPost || staticPost;
-  }, [slug, currentLang, dynamicPost]);
+    const staticPost = staticPostsForLang.find(p => p.slug === slug);
+    if (dynamicPost && (dynamicPost.lang === currentLang || !staticPost)) {
+      return dynamicPost;
+    }
+    return staticPost || dynamicPost;
+  }, [slug, currentLang, dynamicPost, staticPostsForLang]);
 
-  if (loading) {
+  if (loading && !staticPostsForLang.some(p => p.slug === slug)) {
     return (
-      <div className="min-h-screen bg-[#0a0a0a] flex items-center justify-center text-white">
+      <div className="min-h-screen bg-[#060608] flex items-center justify-center text-white">
         <Loader2 className="w-8 h-8 text-[#FF1E27] animate-spin" />
       </div>
     );
@@ -152,5 +173,13 @@ export function BlogPostRoute() {
     return <Navigate to={`/${currentLang}/blog`} replace />;
   }
 
-  return <BlogPostComponent post={activePost} lang={currentLang} t={t} onBack={() => navigate(`/${currentLang}/blog`)} />;
+  return (
+    <BlogPostComponent
+      post={activePost}
+      relatedPosts={staticPostsForLang}
+      lang={currentLang}
+      t={t}
+      onBack={() => navigate(`/${currentLang}/blog`)}
+    />
+  );
 }

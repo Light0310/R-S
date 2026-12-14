@@ -4,7 +4,7 @@ date: "2026-07-05"
 author: "RedStream Expert"
 tags: ["Samsung", "Smart TV", "Installatie"]
 description: "Ontdek hoe u eenvoudig IPTV instelt op uw Samsung Smart TV. Geniet van haarscherpe 4K-streams zonder haperingen met deze stapsgewijze gids."
-coverImage: "/1000148211-iptv-france.webp"
+cover_image: "/1000148211-streaming-france.webp"
 ---
 
 # Hoe IPTV Instellen op Samsung Smart TV (Ultieme Buffer-Vrije Gids)

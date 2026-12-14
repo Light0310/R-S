@@ -77,8 +77,8 @@ const faqTranslations: Record<Language, { title: string; subtitle: string; items
         answer: "Elegir la best premium Streaming subscription (mejor suscripción Streaming premium) es clave para disfrutar del mejor entretenimiento. RedStream destaca como la opción definitiva porque implementamos nuestra Anti-Freeze server technology (tecnología de servidor anticongelación) de última generación, combinada con una infraestructura robusta de servidores privados de alto ancho de banda. Esto garantiza un tiempo de actividad del 99.9% y una experiencia fluida, sin cortes. Si busca deshacerse de los molestos bloqueos, nuestro servicio ofrece 4K streaming and live sports (transmisión 4K y deportes en directo) con una latencia extremadamente baja y máxima nitidez."
       },
       {
-        question: "¿Qué aplicaciones soportan y cómo configuro Streaming Smarters Pro o activo IBO Player?",
-        answer: "Nos enorgullecemos de ofrecer compatibilidad universal con las mejores aplicaciones. Ofrecemos soporte completo y guías detalladas para Streaming Smarters Pro setup, guiándole paso a paso para configurar su lista M3U o Xtream Codes. También nos especializamos en aplicaciones de alto rendimiento, ayudándole con la IBO Player activation instantánea o la configuración en TiviMate, Smart Streaming y Duplex Play. Al comprar su suscripción, enviamos las credenciales al instante por WhatsApp con soporte técnico 24/7."
+        question: "¿Qué aplicaciones soportan y cómo configuro IPTV Smarters Pro o activo IBO Player?",
+        answer: "Nos enorgullecemos de ofrecer compatibilidad universal con las mejores aplicaciones. Ofrecemos soporte completo y guías detalladas para IPTV Smarters Pro setup, guiándole paso a paso para configurar su lista M3U o Xtream Codes. También nos especializamos en aplicaciones de alto rendimiento, ayudándole con la IBO Player activation instantánea o la configuración en TiviMate, Smart IPTV y Duplex Play. Al comprar su suscripción, enviamos las credenciales al instante por WhatsApp con soporte técnico 24/7."
       },
       {
         question: "¿Es RedStream considerado el mejor Streaming para Smart TV?",
@@ -246,17 +246,17 @@ export default function FAQSection({ currentLang }: FAQSectionProps) {
   };
 
   return (
-    <section className="faq-wrapper" id="faq">
-      <div className="faq-container" dir={isRtl ? "rtl" : "ltr"}>
+    <section className="py-20 bg-[#08080b] border-t border-white/[0.06] relative" id="faq">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6" dir={isRtl ? 'rtl' : 'ltr'}>
         <div className="text-center mb-12 max-w-[650px] mx-auto">
-          <div className="inline-flex items-center gap-2 bg-[#e50914]/15 border border-[#e50914]/30 text-[#ff4d4d] px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
+          <div className="inline-flex items-center gap-2 bg-[#FF1E27]/10 border border-[#FF1E27]/25 text-[#FF4D54] px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Support &amp; Knowledge Base</span>
           </div>
-          <h2 className="font-sans font-extrabold text-3xl md:text-4xl text-white uppercase tracking-tight mb-3">
+          <h2 className="font-extrabold text-3xl md:text-4xl text-white tracking-tight mb-3">
             {t.title}
           </h2>
-          <p className="text-gray-400 text-sm md:text-base leading-relaxed">
+          <p className="text-zinc-400 text-sm md:text-base leading-relaxed">
             {t.subtitle}
           </p>
         </div>
@@ -267,34 +267,40 @@ export default function FAQSection({ currentLang }: FAQSectionProps) {
             return (
               <div
                 key={index}
-                className={`faq-item-card ${isOpen ? 'is-open' : ''}`}
+                className={`rounded-2xl border overflow-hidden transition-all duration-200 ${
+                  isOpen
+                    ? 'bg-[#121218] border-[#FF1E27]/70 shadow-[0_10px_30px_rgba(255,30,39,0.12)]'
+                    : 'bg-[#0e0e13] border-white/[0.08] hover:border-white/20'
+                }`}
               >
                 <button
-                  className="faq-header-btn"
+                  className="w-full p-5 sm:p-6 flex items-center justify-between gap-4 text-start cursor-pointer"
                   onClick={() => toggleAccordion(index)}
                   aria-expanded={isOpen}
                   type="button"
                 >
-                  <div className="faq-header-left">
-                    <div className="faq-icon-box">
+                  <div className="flex items-center gap-3.5 flex-1">
+                    <div className="w-10 h-10 rounded-xl bg-[#FF1E27]/10 border border-[#FF1E27]/25 flex items-center justify-center shrink-0">
                       {getIcon(index)}
                     </div>
-                    <span className="faq-question-text">
+                    <span className="text-white text-sm sm:text-base font-bold leading-snug">
                       {item.question}
                     </span>
                   </div>
                   <ChevronDown
-                    className={`faq-chevron ${isOpen ? 'rotate' : ''}`}
+                    className={`w-5 h-5 text-[#FF1E27] shrink-0 transition-transform duration-300 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
                   />
                 </button>
-                
+
                 <div
                   className={`grid transition-all duration-300 ease-in-out ${
                     isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="faq-body-content">
+                    <div className="px-5 sm:px-6 pb-5 sm:pb-6 ps-5 sm:ps-[4.5rem] text-zinc-400 text-sm leading-relaxed">
                       <p>{item.answer}</p>
                     </div>
                   </div>

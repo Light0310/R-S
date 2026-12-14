@@ -5,199 +5,171 @@ import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import seoRoutes from './src/routes/seoRoutes';
-import { initializeDatabase, pool } from './src/controllers/seoController';
+import { initializeDatabase } from './src/controllers/seoController';
 import { initCronScheduler } from './src/utils/cronScheduler';
+import { getAllBlogPosts, getBlogPostBySlug } from './src/services/blogStorage';
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isAllowedOrigin(origin: string | undefined): boolean {
+  if (!origin) return true;
+  try {
+    const parsed = new URL(origin);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === 'red-stream.store' ||
+      host.endsWith('.red-stream.store') ||
+      host.endsWith('.onrender.com') ||
+      host.endsWith('.run.app')
+    );
+  } catch {
+    return false;
+  }
+}
 
 async function startServer() {
-  // Initialize database tables on server startup
+  // Optional Postgres initialization (skipped automatically when SQL_HOST is unset)
   await initializeDatabase();
 
-  // Initialize background cron scheduler
+  // Initialize background scheduler
   initCronScheduler();
 
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
-  // High performance response compression (Gzip / Deflate)
   app.use(compression());
 
-  // SEO Strict Redirection Middleware (Force HTTPS and WWW)
+  // SEO Strict Redirection Middleware (Force HTTPS and WWW on production domain)
   app.use((req, res, next) => {
-    // Only redirect in production environments, not localhost/Render default URLs for dev
     const host = req.get('host') || '';
-    
-    // Check if the request is for the actual production domain without www
     if (host === 'red-stream.store' || host === 'redstream-iptv.com') {
       return res.redirect(301, `https://www.red-stream.store${req.url}`);
     }
-    
-    // Force HTTPS if hitting via HTTP (if handled by proxy, check x-forwarded-proto)
     const protocol = req.get('x-forwarded-proto') || req.protocol;
     if (protocol === 'http' && host.includes('red-stream.store')) {
       return res.redirect(301, `https://${host}${req.url}`);
     }
-    
     next();
   });
 
-  // Critically implement cors middleware to allow cross-origin requests
-  app.use(cors({
-    origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-token']
-  }));
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        callback(null, isAllowedOrigin(origin));
+      },
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-token'],
+    })
+  );
 
-  // Middleware to parse JSON request bodies
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  // Mount the SEO routes
+  // Mount SEO & Blog API routes
   app.use('/api/seo', seoRoutes);
 
-  // Dynamic XML Sitemap for elite search engine indexing
+  // Dynamic XML Sitemap powered by static routes + Firestore + Markdown blog posts
   app.get('/sitemap.xml', async (req, res) => {
     try {
-      const host = req.get('X-Forwarded-Host') || req.get('host') || 'redstream-iptv.com';
+      const host = req.get('X-Forwarded-Host') || req.get('host') || 'www.red-stream.store';
       const protocol = req.get('X-Forwarded-Proto') || req.protocol || 'https';
       const baseUrl = `${protocol}://${host}`;
 
       const languages = ['en', 'es', 'fr', 'de', 'nl', 'ar', 'ru'];
-      const urls: { loc: string; lastmod?: string; changefreq: string; priority: string }[] = [];
+      const urlMap = new Map<string, { loc: string; lastmod?: string; changefreq: string; priority: string }>();
 
-      // Add the absolute root homepage URL
-      urls.push({
-        loc: `${baseUrl}/`,
-        changefreq: 'daily',
-        priority: '1.0',
-      });
-      // Add sitemap page itself
-      urls.push({
-        loc: `${baseUrl}/sitemap`,
-        changefreq: 'weekly',
-        priority: '0.8',
-      });
+      const addUrl = (loc: string, changefreq: string, priority: string, lastmod?: string) => {
+        if (!urlMap.has(loc)) {
+          urlMap.set(loc, { loc, lastmod, changefreq, priority });
+        }
+      };
 
-      // 1. Core structural home and blog index URLs for all SEO languages
-      languages.forEach((lang) => {
+      addUrl(`${baseUrl}/`, 'daily', '1.0');
+      addUrl(`${baseUrl}/sitemap`, 'weekly', '0.8');
+
+      languages.forEach(lang => {
         if (lang !== 'en') {
-          urls.push({
-            loc: `${baseUrl}/${lang}/home`,
-            changefreq: 'daily',
-            priority: '1.0',
-          });
+          addUrl(`${baseUrl}/${lang}/home`, 'daily', '1.0');
         }
-        urls.push({
-          loc: `${baseUrl}/${lang}/blog`,
-          changefreq: 'daily',
-          priority: '0.8',
-        });
+        addUrl(`${baseUrl}/${lang}/blog`, 'daily', '0.8');
       });
 
-      // 1.1 Regional Geo Landing Pages (High-Conversion Country Portals)
       const geoCountries = ['france', 'uk', 'belgique', 'suisse', 'espana', 'germany', 'netherlands'];
-      geoCountries.forEach((country) => {
-        urls.push({
-          loc: `${baseUrl}/iptv-${country}`,
-          changefreq: 'daily',
-          priority: '0.9',
-        });
+      geoCountries.forEach(country => {
+        addUrl(`${baseUrl}/iptv-${country}`, 'daily', '0.9');
       });
 
-      // 2. Scan and append all static translation blog posts dynamically from the content filesystem
-      const blogDir = path.join(process.cwd(), 'src', 'content', 'blog');
-      if (fs.existsSync(blogDir)) {
-        try {
-          const langs = fs.readdirSync(blogDir);
-          for (const lang of langs) {
-            const langPath = path.join(blogDir, lang);
-            if (fs.statSync(langPath).isDirectory()) {
-              const files = fs.readdirSync(langPath);
-              for (const file of files) {
-                if (file.endsWith('.md')) {
-                  const slug = file.replace('.md', '');
-                  const stats = fs.statSync(path.join(langPath, file));
-                  const lastmod = stats.mtime.toISOString().split('T')[0];
-                  urls.push({
-                    loc: `${baseUrl}/${lang}/blog/${slug}`,
-                    lastmod,
-                    changefreq: 'weekly',
-                    priority: '0.7',
-                  });
-                }
-              }
-            }
-          }
-        } catch (fsErr: any) {
-          console.error('[Sitemap] Filesystem scan error:', fsErr.message);
-        }
-      }
+      addUrl(`${baseUrl}/matches`, 'hourly', '1.0');
+      const matchSlugs = [
+        'el-clasico-real-madrid-vs-barcelona',
+        'psg-vs-marseille-le-classique',
+        'arsenal-vs-man-city-premier-league',
+        'champions-league-live-streaming-4k',
+        'ufc-mega-championship-live-stream',
+        'liverpool-vs-chelsea-stream',
+      ];
+      matchSlugs.forEach(slug => {
+        addUrl(`${baseUrl}/matches/${slug}`, 'hourly', '1.0');
+      });
 
-      // 3. Append all dynamically generated AI blog posts from PostgreSQL
+      // Merge ALL blog posts (static Markdown across all 7 languages + Firestore posts)
       try {
-        if (process.env.DATABASE_URL) {
-          const postsRes = await pool.query(`
-            SELECT slug, created_at
-            FROM blog_posts
-            WHERE status = 'published'
-            ORDER BY created_at DESC
-          `);
-          postsRes.rows.forEach((post: any) => {
-            const lastmod = new Date(post.created_at).toISOString().split('T')[0];
-            urls.push({
-              loc: `${baseUrl}/en/blog/${post.slug}`,
-              lastmod,
-              changefreq: 'weekly',
-              priority: '0.7',
-            });
+        const allPosts = await getAllBlogPosts('all');
+        allPosts
+          .filter(p => p.status !== 'draft')
+          .forEach(post => {
+            const lang = post.lang || 'en';
+            const lastmodRaw = post.date || post.created_at;
+            const lastmod = lastmodRaw ? new Date(lastmodRaw).toISOString().split('T')[0] : undefined;
+            addUrl(`${baseUrl}/${lang}/blog/${post.slug}`, 'weekly', '0.7', lastmod);
           });
-        }
-      } catch (dbErr: any) {
-        console.error('[Sitemap] Database post query error:', dbErr.message);
+      } catch (blogErr: unknown) {
+        const msg = blogErr instanceof Error ? blogErr.message : String(blogErr);
+        console.error('[Sitemap] Blog aggregation error:', msg);
       }
-      
-      // 4. Construct perfectly valid, high-compliance sitemap XML string
-      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
-      xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 
-      // STRICT CANONICAL FILTER (Requested by User)
-      // Only include URLs that are 100% canonical and match the React <link rel="canonical"> logic
-      const canonicalUrls = urls.filter(url => {
+      const canonicalUrls = Array.from(urlMap.values()).filter(url => {
         try {
           const urlObj = new URL(url.loc);
-          let path = urlObj.pathname;
-          
-          // Match the App.tsx canonical rewrite logic
-          if (path === '/en/home' || path === '/en' || path === '/en/') return false;
-          if (path.endsWith('/') && path.length > 1) return false;
-          
-          return true; // Keep strictly canonical links
-        } catch(e) {
+          const pathname = urlObj.pathname;
+          if (pathname === '/en/home' || pathname === '/en' || pathname === '/en/') return false;
+          if (pathname.endsWith('/') && pathname.length > 1) return false;
+          return true;
+        } catch {
           return false;
         }
       });
 
-      canonicalUrls.forEach((url) => {
+      let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+      xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+      canonicalUrls.forEach(url => {
         xml += '  <url>\n';
         xml += `    <loc>${url.loc}</loc>\n`;
-        if (url.lastmod) {
-          xml += `    <lastmod>${url.lastmod}</lastmod>\n`;
-        }
+        if (url.lastmod) xml += `    <lastmod>${url.lastmod}</lastmod>\n`;
         xml += `    <changefreq>${url.changefreq}</changefreq>\n`;
         xml += `    <priority>${url.priority}</priority>\n`;
         xml += '  </url>\n';
       });
-
       xml += '</urlset>';
 
       res.type('application/xml');
       res.send(xml);
-    } catch (error: any) {
-      console.error('[Sitemap] Critical generation failure:', error.message);
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      console.error('[Sitemap] Critical generation failure:', msg);
       res.status(500).send('Error generating sitemap');
     }
   });
 
-  // Dynamic robots.txt that links Googlebot directly to the XML sitemap & AI Agents
   app.get('/robots.txt', (req, res) => {
     const host = req.get('X-Forwarded-Host') || req.get('host') || 'www.red-stream.store';
     const protocol = req.get('X-Forwarded-Proto') || req.protocol || 'https';
@@ -237,8 +209,7 @@ Sitemap: ${baseUrl}/sitemap.xml
     res.send(content);
   });
 
-  // Serve llms.txt protocol for AI agents & LLMs (https://llmstxt.org/)
-  app.get('/llms.txt', (req, res) => {
+  app.get('/llms.txt', (_req, res) => {
     const llmsPath = path.join(process.cwd(), 'public', 'llms.txt');
     if (fs.existsSync(llmsPath)) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
@@ -248,7 +219,7 @@ Sitemap: ${baseUrl}/sitemap.xml
     res.status(404).send('Not found');
   });
 
-  app.get('/llms-full.txt', (req, res) => {
+  app.get('/llms-full.txt', (_req, res) => {
     const fullPath = path.join(process.cwd(), 'public', 'llms-full.txt');
     if (fs.existsSync(fullPath)) {
       res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
@@ -258,18 +229,16 @@ Sitemap: ${baseUrl}/sitemap.xml
     res.status(404).send('Not found');
   });
 
-  // Simple ping endpoint to keep Render awake
-  app.get('/api/ping', (req, res) => {
+  app.get('/api/ping', (_req, res) => {
     res.status(200).send('pong');
   });
 
-  // Self-ping interval to prevent Render free tier sleep (every 14 minutes)
+  // Self-ping interval to keep Render free tier awake
   setInterval(() => {
     const host = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
     fetch(`${host}/api/ping`).catch(() => {});
   }, 14 * 60 * 1000);
 
-  // Vite middleware for development
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -278,20 +247,18 @@ Sitemap: ${baseUrl}/sitemap.xml
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    
-    // Aggressive caching for static assets
-    app.use(express.static(distPath, {
-      maxAge: '1y',
-      setHeaders: (res, path) => {
-        // Cache HTML aggressively at the CDN edge (Cloudflare) but not in the user's browser,
-        // so the CDN always serves instantly even if Render is asleep (stale-while-revalidate).
-        if (path.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000');
-        }
-      }
-    }));
-    
-    // Fallback for SPA routing with edge caching
+
+    app.use(
+      express.static(distPath, {
+        maxAge: '1y',
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000');
+          }
+        },
+      })
+    );
+
     let cachedBaseIndexHtml: string | null = null;
     let cachedSeoLinksHtml: string | null = null;
     let lastSeoCacheTime = 0;
@@ -309,48 +276,29 @@ Sitemap: ${baseUrl}/sitemap.xml
 
     const getSeoLinks = async (): Promise<string> => {
       const now = Date.now();
-      if (cachedSeoLinksHtml && (now - lastSeoCacheTime < 10 * 60 * 1000)) {
+      if (cachedSeoLinksHtml && now - lastSeoCacheTime < 10 * 60 * 1000) {
         return cachedSeoLinksHtml;
       }
       try {
-        const baseUrl = 'https://www.red-stream.store';
         const languages = ['en', 'es', 'fr', 'de', 'nl', 'ar', 'ru'];
         let allLinks = '';
-        
+
         languages.forEach(lang => {
           if (lang !== 'en') allLinks += `<a href="/${lang}/home">Home ${lang}</a>`;
           allLinks += `<a href="/${lang}/blog">Blog ${lang}</a>`;
         });
 
-        const blogDir = path.join(process.cwd(), 'src', 'content', 'blog');
-        if (fs.existsSync(blogDir)) {
-          const langs = fs.readdirSync(blogDir);
-          for (const lang of langs) {
-            const langPath = path.join(blogDir, lang);
-            if (fs.statSync(langPath).isDirectory()) {
-              const files = fs.readdirSync(langPath);
-              for (const file of files) {
-                if (file.endsWith('.md')) {
-                  const slug = file.replace('.md', '');
-                  allLinks += `<a href="/${lang}/blog/${slug}">${slug}</a>`;
-                }
-              }
-            }
-          }
-        }
-
-        if (process.env.DATABASE_URL) {
-          const postsRes = await pool.query(`
-            SELECT slug FROM blog_posts WHERE status = 'published'
-          `);
-          postsRes.rows.forEach((post: any) => {
-            allLinks += `<a href="/en/blog/${post.slug}">${post.slug}</a>`;
+        const allPosts = await getAllBlogPosts('all');
+        allPosts
+          .filter(p => p.status !== 'draft')
+          .forEach(post => {
+            const lang = post.lang || 'en';
+            allLinks += `<a href="/${lang}/blog/${post.slug}">${escapeHtmlAttr(post.title)}</a>`;
           });
-        }
 
         cachedSeoLinksHtml = `<div id="sitemap-links" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; white-space: nowrap; border: 0; opacity: 0.01;">${allLinks}</div>`;
         lastSeoCacheTime = now;
-      } catch(e) {
+      } catch (e) {
         console.error('Error generating sitemap HTML links', e);
         cachedSeoLinksHtml = '<!-- SEO ERROR -->';
       }
@@ -359,7 +307,7 @@ Sitemap: ${baseUrl}/sitemap.xml
 
     app.get('*', async (req, res) => {
       res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000');
-      
+
       const baseUrl = 'https://www.red-stream.store';
       let normalizedPath = req.path;
       if (normalizedPath === '/en/home' || normalizedPath === '/en' || normalizedPath === '/en/') {
@@ -368,137 +316,84 @@ Sitemap: ${baseUrl}/sitemap.xml
         normalizedPath = normalizedPath.slice(0, -1);
       }
       const canonicalUrl = `${baseUrl}${normalizedPath}`;
-      
+
       const data = getBaseIndexHtml();
       if (!data) {
         return res.sendFile(path.join(distPath, 'index.html'));
       }
 
       const seoLinksHtml = await getSeoLinks();
-      
-      // Dynamically inject the correct canonical URL and og:url into the static HTML 
-      // to prevent Ahrefs from seeing all pages pointing to '/'
-      let modifiedHtml = data.replace(
-        /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi,
-        `<link rel="canonical" href="${canonicalUrl}" />`
-      ).replace(
-        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi,
-        `<meta property="og:url" content="${canonicalUrl}" />`
-      );
-        
-        // --- SERVER-SIDE META INJECTION START ---
-        // If it's a blog post, extract metadata from markdown or DB and inject it
-        const blogMatch = normalizedPath.match(/^\/([a-z]{2})\/blog\/([^\/]+)$/);
-        if (blogMatch) {
-          const lang = blogMatch[1];
-          const slug = blogMatch[2];
-          let blogTitle = null;
-          let blogDesc = null;
-          let blogImage = null;
 
-          // 1. Check static markdown files first
-          const mdPath = path.join(process.cwd(), 'src', 'content', 'blog', lang, `${slug}.md`);
-          if (fs.existsSync(mdPath)) {
-            try {
-              const mdContent = fs.readFileSync(mdPath, 'utf-8');
-              const titleMatch = mdContent.match(/title:\s*"([^"]+)"/);
-              const descMatch = mdContent.match(/description:\s*"([^"]+)"/);
-              const imgMatch = mdContent.match(/coverImage:\s*"([^"]+)"/);
-              
-              if (titleMatch) blogTitle = titleMatch[1];
-              if (descMatch) blogDesc = descMatch[1];
-              if (imgMatch) blogImage = imgMatch[1];
-            } catch(e) {
-              console.error('Error reading markdown for meta injection', e);
-            }
-          } else if (process.env.DATABASE_URL) {
-            // 2. Fallback to Database if no static file exists
-            try {
-              const postRes = await pool.query(
-                `SELECT title, description, cover_image FROM blog_posts WHERE slug = $1 AND status = 'published'`,
-                [slug]
-              );
-              if (postRes.rows.length > 0) {
-                blogTitle = postRes.rows[0].title;
-                blogDesc = postRes.rows[0].description;
-                blogImage = postRes.rows[0].cover_image;
-              }
-            } catch(e) {
-              console.error('Error querying DB for meta injection', e);
-            }
-          }
+      let modifiedHtml = data
+        .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${canonicalUrl}" />`)
+        .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${canonicalUrl}" />`);
 
-          // Inject extracted metadata or defaults
-          if (blogTitle) {
+      // Server-side meta & schema injection for Blog Posts (Markdown + Firestore)
+      const blogMatch = normalizedPath.match(/^\/([a-z]{2})\/blog\/([^\/]+)$/);
+      if (blogMatch) {
+        const lang = blogMatch[1];
+        const slug = blogMatch[2];
+        try {
+          const post = await getBlogPostBySlug(slug, lang);
+          if (post) {
+            const safeTitle = escapeHtmlAttr(post.title);
+            const safeDesc = escapeHtmlAttr(post.description || post.title);
+            const blogImage = post.cover_image;
+            const fullImageUrl = blogImage
+              ? blogImage.startsWith('http')
+                ? blogImage
+                : blogImage.startsWith('data:image')
+                ? `${baseUrl}/api/seo/images/${slug}.svg`
+                : `${baseUrl}${blogImage}`
+              : `${baseUrl}/redstream_blog_cover.svg`;
+
+            modifiedHtml = modifiedHtml
+              .replace(/<title>.*?<\/title>/gi, `<title>${safeTitle} | RedStream™</title>`)
+              .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:title" content="${safeTitle} | RedStream™" />`)
+              .replace(/<meta\s+property="twitter:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:title" content="${safeTitle} | RedStream™" />`)
+              .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/gi, `<meta name="description" content="${safeDesc}" />`)
+              .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:description" content="${safeDesc}" />`)
+              .replace(/<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:description" content="${safeDesc}" />`)
+              .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:image" content="${fullImageUrl}" />`)
+              .replace(/<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:image" content="${fullImageUrl}" />`);
+
+            const articleSchema = {
+              '@context': 'https://schema.org',
+              '@type': 'BlogPosting',
+              mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': canonicalUrl,
+              },
+              headline: post.title,
+              description: post.description || '',
+              image: fullImageUrl,
+              datePublished: post.date || post.created_at,
+              author: {
+                '@type': 'Organization',
+                name: post.author || 'RedStream Engineering Team',
+              },
+              publisher: {
+                '@type': 'Organization',
+                name: 'RedStream™',
+                logo: {
+                  '@type': 'ImageObject',
+                  url: `${baseUrl}/android-chrome-512x512.png`,
+                },
+              },
+            };
+
             modifiedHtml = modifiedHtml.replace(
-              /<title>.*?<\/title>/gi,
-              `<title>${blogTitle} | RedStream™ IPTV</title>`
-            ).replace(
-              /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta property="og:title" content="${blogTitle} | RedStream™ IPTV" />`
-            ).replace(
-              /<meta\s+property="twitter:title"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta property="twitter:title" content="${blogTitle} | RedStream™ IPTV" />`
+              '</head>',
+              `\n<script type="application/ld+json">\n${JSON.stringify(articleSchema)}\n</script>\n</head>`
             );
           }
-          
-          if (blogDesc) {
-            modifiedHtml = modifiedHtml.replace(
-              /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta name="description" content="${blogDesc}" />`
-            ).replace(
-              /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta property="og:description" content="${blogDesc}" />`
-            ).replace(
-              /<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta property="twitter:description" content="${blogDesc}" />`
-            );
-          }
-
-          if (blogImage) {
-            const fullImageUrl = blogImage.startsWith('http') ? blogImage : blogImage.startsWith('data:image') ? `${baseUrl}/api/seo/images/${slug}.jpg` : `${baseUrl}${blogImage}`;
-            modifiedHtml = modifiedHtml.replace(
-              /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta property="og:image" content="${fullImageUrl}" />`
-            ).replace(
-              /<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi,
-              `<meta property="twitter:image" content="${fullImageUrl}" />`
-            );
-          }
-          
-          // Inject Article Structured Data
-          const articleSchema = {
-            "@context": "https://schema.org",
-            "@type": "BlogPosting",
-            "mainEntityOfPage": {
-              "@type": "WebPage",
-              "@id": canonicalUrl
-            },
-            "headline": blogTitle || "RedStream IPTV Blog",
-            "description": blogDesc || "",
-            "image": blogImage ? (blogImage.startsWith('http') ? blogImage : blogImage.startsWith('data:image') ? `${baseUrl}/api/seo/images/${slug}.jpg` : `${baseUrl}${blogImage}`) : `${baseUrl}/whatsapp_order_preview.png`,
-            "author": {
-              "@type": "Organization",
-              "name": "RedStream Expert"
-            },
-            "publisher": {
-              "@type": "Organization",
-              "name": "RedStream™",
-              "logo": {
-                "@type": "ImageObject",
-                "url": `${baseUrl}/logo.png`
-              }
-            }
-          };
-          
-          modifiedHtml = modifiedHtml.replace('</head>', `\n<script type="application/ld+json">\n${JSON.stringify(articleSchema)}\n</script>\n</head>`);
+        } catch (err) {
+          console.error('[SSR Meta] Error resolving blog post meta:', err);
         }
-        // --- SERVER-SIDE META INJECTION END ---
-        
-        // Inject SEO Links into the Prerendered Static SEO Content so crawlers see outgoing links
-        modifiedHtml = modifiedHtml.replace('</main>', '</main>' + seoLinksHtml);
-        
-        res.send(modifiedHtml);
+      }
+
+      modifiedHtml = modifiedHtml.replace('</main>', '</main>' + seoLinksHtml);
+      res.send(modifiedHtml);
     });
   }
 

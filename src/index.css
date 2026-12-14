@@ -1,69 +1,128 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Outfit", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Base Body Styles */
-html, body {
-  font-family: var(--font-sans);
-  background-color: #0a0a0a;
-  color: #ffffff;
-  overflow-x: hidden;
-  max-width: 100vw;
-  width: 100%;
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #060608;
+    color: #fafafa;
+    overflow-x: hidden;
+    max-width: 100vw;
+    width: 100%;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  ::selection {
+    background-color: #ff1e27;
+    color: #ffffff;
+  }
 }
 
-/* Premium Typography for Markdown Blog Content */
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #060608;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ff1e27;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Editorial Markdown Typography (Dark Cinema Theme) */
 .markdown-container h1 {
-  font-size: 2.25rem;
-  font-weight: 700;
-  line-height: 1.25;
-  margin-top: 2.5rem;
-  margin-bottom: 1.25rem;
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.2;
+  margin-top: 2rem;
+  margin-bottom: 1rem;
   color: #ffffff;
-  letter-spacing: -0.025em;
 }
 
 .markdown-container h2 {
-  font-size: 1.625rem;
-  font-weight: 600;
-  line-height: 1.35;
-  margin-top: 2rem;
-  margin-bottom: 1rem;
-  color: #f8fafc;
-  letter-spacing: -0.02em;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 2.25rem;
+  margin-bottom: 0.875rem;
+  color: #ffffff;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .markdown-container h3 {
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.2rem;
+  font-weight: 700;
   line-height: 1.4;
   margin-top: 1.75rem;
-  margin-bottom: 0.75rem;
-  color: #94a3b8;
+  margin-bottom: 0.65rem;
+  color: #f4f4f5;
 }
 
 .markdown-container p {
-  font-size: 1.0625rem;
-  line-height: 1.8;
+  font-size: 1.04rem;
+  line-height: 1.75;
   margin-bottom: 1.25rem;
-  color: #94a3b8;
+  color: #d4d4d8;
+}
+
+.markdown-container strong {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.markdown-container a {
+  color: #ff4d54;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 600;
+  transition: color 0.15s ease;
+}
+
+.markdown-container a:hover {
+  color: #ffffff;
 }
 
 .markdown-container ul {
   list-style-type: disc;
   padding-inline-start: 1.5rem;
   margin-bottom: 1.25rem;
-  color: #94a3b8;
+  color: #d4d4d8;
 }
 
 .markdown-container ol {
   list-style-type: decimal;
   padding-inline-start: 1.5rem;
   margin-bottom: 1.25rem;
-  color: #94a3b8;
+  color: #d4d4d8;
 }
 
 .markdown-container li {
@@ -72,23 +131,23 @@ html, body {
 }
 
 .markdown-container pre {
-  background-color: #141414;
-  color: #e2e8f0;
+  background-color: #0e0e13;
+  color: #e4e4e7;
   padding: 1.25rem;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   overflow-x: auto;
   margin-bottom: 1.5rem;
   font-family: var(--font-mono);
   font-size: 0.875rem;
   line-height: 1.6;
-  border: 1px solid rgba(255,255,255,0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .markdown-container code {
-  background-color: rgba(255, 255, 255, 0.05);
-  color: #FF1E27;
-  padding: 0.2rem 0.4rem;
-  border-radius: 0.25rem;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #ff6b70;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.375rem;
   font-size: 0.875em;
   font-family: var(--font-mono);
 }
@@ -102,39 +161,64 @@ html, body {
 }
 
 .markdown-container blockquote {
-  border-inline-start: 4px solid #FF1E27;
+  border-inline-start: 4px solid #ff1e27;
   padding-inline-start: 1.25rem;
+  padding-block: 0.5rem;
   font-style: italic;
-  margin-top: 1.5rem;
-  margin-bottom: 1.5rem;
-  color: #cbd5e1;
-}
-
-.markdown-container strong {
-  font-weight: 600;
-  color: #0f172a;
-}
-
-/* Handle RTL alignment smoothly for Arabic */
-html[dir="rtl"] .markdown-container ul,
-html[dir="rtl"] .markdown-container ol {
-  padding-inline-start: 0;
-  padding-inline-end: 1.5rem;
+  margin: 1.5rem 0;
+  color: #e4e4e7;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 0 0.75rem 0.75rem 0;
 }
 
 html[dir="rtl"] .markdown-container blockquote {
-  border-inline-start: none;
-  border-inline-end: 4px solid #FF1E27;
-  padding-inline-start: 0;
-  padding-inline-end: 1.25rem;
+  border-radius: 0.75rem 0 0 0.75rem;
 }
 
-/* Global Container Alignment Fix */
-.container {
+.markdown-container table {
   width: 100%;
-  max-width: 1200px;
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
+  border-collapse: collapse;
+  margin: 1.5rem 0;
+  font-size: 0.92rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  display: block;
+  overflow-x: auto;
+}
+
+.markdown-container th,
+.markdown-container td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.75rem 1rem;
+  text-align: start;
+}
+
+.markdown-container th {
+  background-color: #141418;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.markdown-container tr:nth-child(even) td {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.markdown-container img {
+  max-width: 100%;
+  border-radius: 0.875rem;
+  margin: 1.75rem 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

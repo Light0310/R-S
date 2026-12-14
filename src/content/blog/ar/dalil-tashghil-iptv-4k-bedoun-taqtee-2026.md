@@ -4,7 +4,7 @@ date: "2026-09-23"
 author: "فريق الدعم الفني RedStream"
 tags: ["اشتراك IPTV", "تطبيق TiviMate", "IPTV Smarters Pro", "بث 4K بدون تقطيع", "دليل تشغيل IPTV"]
 description: "الدليل الشامل لسنة 2026 لتشغيل قنوات 4K والمباريات المباشرة بدون تقطيع عبر سيرفرات Anti-Freeze وأفضل تطبيقات Firestick و Smart TV."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # دليل تشغيل واشتراك IPTV بدون تقطيع 4K: أفضل التطبيقات والإعدادات (2026)

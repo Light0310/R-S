@@ -4,7 +4,7 @@ date: "2026-07-05"
 author: "RedStream Experte"
 tags: ["Samsung", "Smart TV", "Einrichtung", "IPTV"]
 description: "Erfahren Sie, wie Sie IPTV ganz einfach auf Ihrem Samsung Smart TV mit Tizen OS einrichten. Genießen Sie ruckelfreie 4K-Streams in bester Qualität."
-cover_image: "/samsung_streaming_guide.svg"
+cover_image: "/samsung_iptv_guide.svg"
 ---
 
 # IPTV auf Samsung Smart TV einrichten (Anleitung 2026)

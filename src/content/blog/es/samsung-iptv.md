@@ -4,7 +4,7 @@ date: "2026-07-05"
 author: "RedStream Expert"
 tags: ["Samsung", "Smart TV", "Instalacion"]
 description: "Descubre cómo configurar tu IPTV en Samsung Smart TV paso a paso. Olvídate del buffering y disfruta de canales en 4K con nuestra guía."
-coverImage: "/1000148211-iptv-france.webp"
+cover_image: "/1000148211-streaming-france.webp"
 ---
 
 # Cómo Configurar IPTV en Samsung Smart TV (Guía Completa Sin Buffer)

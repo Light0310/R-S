@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Zap, X } from 'lucide-react';
+import { useCheckout } from '../context/CheckoutContext';
 
 interface PurchaseNotification {
   city: string;
@@ -20,6 +21,7 @@ const RECENT_ACTIVATIONS: PurchaseNotification[] = [
 ];
 
 export default function SocialProofWidget() {
+  const { isOpen: isCheckoutOpen } = useCheckout();
   const [currentIdx, setCurrentIdx] = useState(0);
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
@@ -68,13 +70,13 @@ export default function SocialProofWidget() {
     };
   }, [isDismissed]);
 
-  if (isDismissed) return null;
+  if (isDismissed || isCheckoutOpen) return null;
 
   const item = RECENT_ACTIVATIONS[currentIdx];
 
   return (
     <div
-      className={`fixed bottom-24 left-4 z-40 max-w-[310px] sm:max-w-[340px] transition-all duration-700 ease-out transform ${
+      className={`fixed bottom-4 left-4 z-30 max-w-[300px] sm:max-w-[330px] transition-all duration-500 ease-out transform ${
         isVisible ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto' : 'opacity-0 translate-y-4 scale-95 pointer-events-none'
       }`}
       aria-live="polite"

@@ -1,0 +1,288 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Target Database:
+    //   - Project: starlit-tree-kds98
+    //   - Database ID: ai-studio-redstreamiptv-cd67a665-758a-4116-a3b6-3dd89d50271f
+    //   - Edition: ENTERPRISE / FIRESTORE_NATIVE
+    //
+    // Access Architecture Note:
+    //   - Frontend React clients do NOT read/write Firestore directly; they call
+    //     Express REST endpoints (/api/seo/blog-posts, etc.).
+    //   - Express (`src/services/blogStorage.ts`) currently imports the client
+    //     Web SDK (`firebase/app` + `firebase/firestore`) via
+    //     `src/services/firebaseAdmin.ts` without Firebase Auth. Under these
+    //     locked-down rules, server-side writes and unfiltered reads via the
+    //     unauthenticated Web SDK will fail with PERMISSION_DENIED unless
+    //     `firebaseAdmin.ts` / `blogStorage.ts` are migrated to `firebase-admin`
+    //     (service-account / ADC credentials, which bypass Security Rules) or
+    //     authenticate with a Firebase Auth admin custom claim.
+    //
+    // Collection: blog_posts
+    // Document ID: {postId} (URL-safe slug string, 1..200 chars, ^[a-zA-Z0-9_-]+$)
+    // Fields:
+    //   - title: string (required, 1..300 chars) - Article headline
+    //   - slug: string (required, immutable after create, 1..200 chars, ^[a-z0-9]+(-[a-z0-9]+)*$)
+    //   - content: string (required, 1..200000 chars) - Markdown article body
+    //   - description: string (required, 0..1000 chars) - SEO meta description
+    //   - tags: list<string> (required, 0..10 items, each string 1..50 chars) - SEO tags
+    //   - status: string (required, enum: 'published' | 'draft') - Publication status
+    //   - created_at: string | timestamp (required, immutable after create, ISO 8601 string 19..40 chars or timestamp <= request.time)
+    //   - cover_image: string | null (optional, <= 100000 chars; null, http(s):// URL, safe /... path, or data:image/*;base64,...)
+    //   - author: string (optional, 1..100 chars) - Display author name
+    //   - date: string (optional, 10..40 chars, YYYY-MM-DD or ISO 8601 date string) - Publication date
+    //   - lang: string (optional, enum: 'en' | 'ar' | 'es' | 'nl' | 'fr' | 'ru' | 'de') - Locale code
+    //
+    // All other collections and subcollections:
+    //   - Explicitly denied by default (`allow read, write: if false;`)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated via Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the caller holds a server-minted admin custom claim
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          ('admin' in request.auth.token && request.auth.token.admin == true) ||
+          ('role' in request.auth.token && request.auth.token.role == 'admin')
+        );
+    }
+
+    // Check if user owns the resource (for user-owned documents)
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is owner based on document's uid field
+    function isDocOwner() {
+      return isAuthenticated() &&
+        'uid' in resource.data &&
+        request.auth.uid == resource.data.uid;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        ('uid' in resource.data && request.resource.data.uid == resource.data.uid);
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate required string length
+    function validStringLength(field, minLen, maxLen) {
+      return field in request.resource.data &&
+        request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be string within length bounds)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (
+          request.resource.data[field] is string &&
+          request.resource.data[field].size() >= minLen &&
+          request.resource.data[field].size() <= maxLen
+        );
+    }
+
+    // Validate HTTP/HTTPS URL format with bounded length
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() >= 8 &&
+        url.size() <= 2048 &&
+        (url.matches("^https://[^\\s]+$") || url.matches("^http://[^\\s]+$"));
+    }
+
+    // Validate ISO 8601 date-time string format (YYYY-MM-DDTHH:MM:SS...)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() >= 19 &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$");
+    }
+
+    // Validate short YYYY-MM-DD date string format
+    function isValidShortDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() == 10 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    // Validate list type and max size
+    function isValidList(listData, maxSize) {
+      return listData is list && listData.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators (blog_posts)
+    // ===============================================================
+
+    function isValidBlogSlug(slug) {
+      return slug is string &&
+        slug.size() >= 1 &&
+        slug.size() <= 200 &&
+        slug.matches("^[a-z0-9]+(-[a-z0-9]+)*$");
+    }
+
+    function isValidTagItem(tags, idx) {
+      return tags.size() <= idx ||
+        (tags[idx] is string && tags[idx].size() >= 1 && tags[idx].size() <= 50);
+    }
+
+    function isValidTagsList(tags) {
+      return isValidList(tags, 10) &&
+        isValidTagItem(tags, 0) &&
+        isValidTagItem(tags, 1) &&
+        isValidTagItem(tags, 2) &&
+        isValidTagItem(tags, 3) &&
+        isValidTagItem(tags, 4) &&
+        isValidTagItem(tags, 5) &&
+        isValidTagItem(tags, 6) &&
+        isValidTagItem(tags, 7) &&
+        isValidTagItem(tags, 8) &&
+        isValidTagItem(tags, 9);
+    }
+
+    function isValidCoverImage(data) {
+      return !('cover_image' in data) ||
+        data.cover_image == null ||
+        (
+          data.cover_image is string &&
+          (
+            isValidUrl(data.cover_image) ||
+            (
+              data.cover_image.size() >= 2 &&
+              data.cover_image.size() <= 500 &&
+              data.cover_image.matches("^/[a-zA-Z0-9._%-][a-zA-Z0-9._/%-]*$") &&
+              !data.cover_image.matches(".*\\.\\..*")
+            ) ||
+            (
+              data.cover_image.size() >= 24 &&
+              data.cover_image.size() <= 100000 &&
+              data.cover_image.matches("^data:image/(png|jpeg|jpg|webp|svg\\+xml);base64,[A-Za-z0-9+/=]+$")
+            )
+          )
+        );
+    }
+
+    function isValidCreatedAt(val) {
+      return (val is timestamp && val <= request.time) ||
+        isValidDateString(val);
+    }
+
+    function isValidBlogPost(data, postId) {
+      let allowedFields = [
+        'title',
+        'slug',
+        'content',
+        'description',
+        'tags',
+        'status',
+        'created_at',
+        'cover_image',
+        'author',
+        'date',
+        'lang'
+      ];
+      let requiredFields = [
+        'title',
+        'slug',
+        'content',
+        'description',
+        'tags',
+        'status',
+        'created_at'
+      ];
+      let validStatuses = ['published', 'draft'];
+      let validLangs = ['en', 'ar', 'es', 'nl', 'fr', 'ru', 'de'];
+
+      return postId is string &&
+        postId.size() >= 1 &&
+        postId.size() <= 200 &&
+        postId.matches("^[a-zA-Z0-9_-]+$") &&
+        hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength('title', 1, 300) &&
+        isValidBlogSlug(data.slug) &&
+        validStringLength('content', 1, 200000) &&
+        validStringLength('description', 0, 1000) &&
+        isValidTagsList(data.tags) &&
+        data.status is string &&
+        data.status in validStatuses &&
+        isValidCreatedAt(data.created_at) &&
+        isValidCoverImage(data) &&
+        isValidOptionalString('author', 1, 100) &&
+        (!('date' in data) || isValidShortDateString(data.date) || isValidDateString(data.date)) &&
+        (!('lang' in data) || (data.lang is string && data.lang in validLangs));
+    }
+
+    function isValidStatusTransition() {
+      let validStatuses = ['published', 'draft'];
+      return 'status' in resource.data &&
+        resource.data.status in validStatuses &&
+        request.resource.data.status in validStatuses;
+    }
+
+    function isValidBlogPostCreate(postId) {
+      return isValidBlogPost(request.resource.data, postId);
+    }
+
+    function isValidBlogPostUpdate(postId) {
+      return isValidBlogPost(request.resource.data, postId) &&
+        areImmutableFieldsUnchanged(['slug', 'created_at']) &&
+        isValidStatusTransition();
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Blog posts: published articles are publicly readable (no PII stored);
+    // drafts and all write operations are restricted to authenticated admins.
+    match /blog_posts/{postId} {
+      allow read: if ('status' in resource.data && resource.data.status == 'published') || isAdmin();
+      allow create: if isAdmin() && isValidBlogPostCreate(postId);
+      allow update: if isAdmin() && isValidBlogPostUpdate(postId);
+      allow delete: if isAdmin();
+    }
+
+    // Default deny for all other collections and nested subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

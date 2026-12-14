@@ -4,7 +4,7 @@ date: "2026-09-20"
 author: "Équipe Technique RedStream"
 tags: ["Ligue des Champions", "Football 4K", "IPTV France", "Canal+", "Streaming Sans Coupure"]
 description: "Découvrez comment regarder tous les matchs de Ligue des Champions, Ligue 1 et Premier League en direct 4K Ultra HD sans aucun bug ni coupure de flux."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # Comment Regarder la Ligue des Champions & le Football en 4K Sans Coupure

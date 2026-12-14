@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import { COUNTRIES_DATA } from '../data/geoCountries';
 import { 
   Tv, 
@@ -17,10 +17,16 @@ import {
   ArrowRight
 } from 'lucide-react';
 import DownloaderCodes from './DownloaderCodes';
+import PricingSection from './sections/PricingSection';
+import { useCheckout } from '../context/CheckoutContext';
 
-export default function GeoLandingPage() {
+export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }) {
   const { country } = useParams<{ country: string }>();
-  const config = country ? COUNTRIES_DATA[country.toLowerCase()] : null;
+  const location = useLocation();
+  const pathCountryMatch = location.pathname.match(/^\/iptv-([^/]+)/i);
+  const resolvedCountry = (countrySlug || country || pathCountryMatch?.[1] || '').toLowerCase();
+  const config = resolvedCountry ? COUNTRIES_DATA[resolvedCountry] : null;
+  const { openCheckout } = useCheckout();
 
   useEffect(() => {
     if (config) {
@@ -47,7 +53,7 @@ export default function GeoLandingPage() {
             "@id": `https://www.red-stream.store/iptv-${config.slug}#product`,
             "name": `RedStream™ Premium IPTV ${config.name}`,
             "description": config.metaDesc,
-            "image": "https://www.red-stream.store/ultimate_streaming_setup_guide.svg",
+            "image": "https://www.red-stream.store/ultimate_iptv_setup_guide.svg",
             "brand": {
               "@type": "Brand",
               "name": "RedStream™"
@@ -142,16 +148,22 @@ export default function GeoLandingPage() {
           </p>
 
           <div className="flex flex-wrap items-center gap-4">
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() =>
+                openCheckout({
+                  planId: 'trial',
+                  currencySymbol: config.currencySymbol,
+                  currencyCode: config.currency,
+                  contextNote: `${config.name} Server`,
+                })
+              }
               className="px-6 py-3.5 bg-[#FF1E27] hover:bg-[#d91921] text-white font-bold rounded-xl transition-all shadow-[0_0_25px_rgba(255,30,39,0.4)] flex items-center gap-2 text-sm sm:text-base cursor-pointer"
             >
               <MessageSquare size={18} />
               <span>Instant WhatsApp Activation</span>
               <ArrowRight size={16} />
-            </a>
+            </button>
             
             <a
               href="#pricing"
@@ -274,140 +286,19 @@ export default function GeoLandingPage() {
       </section>
 
       {/* Downloader Codes Component */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-        <DownloaderCodes />
-      </div>
+      <DownloaderCodes />
 
-      {/* Pricing Table Section */}
-      <section id="pricing" className="py-16 max-w-6xl mx-auto px-4 sm:px-6">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <span className="text-xs uppercase font-extrabold tracking-wider text-[#FF1E27]">
-            Transparent Pricing
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-black mt-2 mb-3">
-            Choose Your {config.name} VIP Plan
-          </h2>
-          <p className="text-gray-400 text-xs sm:text-sm">
-            Instant WhatsApp delivery with M3U link, Xtream Codes credentials, and step-by-step setup assistance.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Trial / 1 Month */}
-          <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 flex flex-col justify-between">
-            <div>
-              <h3 className="text-lg font-bold mb-1">1 Month Pass</h3>
-              <p className="text-xs text-gray-400 mb-4">Great for testing our servers</p>
-              <div className="text-3xl font-black text-white mb-6">
-                12.00 {config.currencySymbol}
-              </div>
-              <ul className="space-y-2.5 text-xs text-gray-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>20,000+ Worldwide Channels</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>60,000+ VOD Movies & Series</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>Anti-Freeze 9.0 Included</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>All {config.name} Sports Feeds</span>
-                </li>
-              </ul>
-            </div>
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 w-full py-3 text-center bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition-all"
-            >
-              Order 1 Month
-            </a>
-          </div>
-
-          {/* 12 Months VIP (Best Seller) */}
-          <div className="bg-gradient-to-b from-[#1a1112] to-[#141414] border-2 border-[#FF1E27] rounded-2xl p-6 flex flex-col justify-between relative shadow-[0_0_30px_rgba(255,30,39,0.2)]">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FF1E27] text-white text-[10px] font-black uppercase px-3 py-0.5 rounded-full tracking-wider">
-              Most Popular in {config.name}
-            </div>
-            <div>
-              <h3 className="text-lg font-bold mb-1 text-white">12 Months VIP</h3>
-              <p className="text-xs text-gray-400 mb-4">Complete 4K sports & cinema access</p>
-              <div className="text-3xl font-black text-[#FF1E27] mb-6">
-                49.00 {config.currencySymbol}
-              </div>
-              <ul className="space-y-2.5 text-xs text-gray-200">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>Maximum Discount (Save over 65%)</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>Full 4K Ultra HD & 60 FPS Streams</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>Priority WhatsApp VIP Concierge</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-emerald-400" />
-                  <span>Real-time EPG & Catch-up TV</span>
-                </li>
-              </ul>
-            </div>
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 w-full py-3 text-center bg-[#FF1E27] hover:bg-[#d91921] text-white font-bold text-xs rounded-xl transition-all shadow-lg cursor-pointer"
-            >
-              Get 12 Months VIP Pass
-            </a>
-          </div>
-
-          {/* 6 Months Plan */}
-          <div className="bg-[#141414] border border-white/10 rounded-2xl p-6 flex flex-col justify-between">
-            <div>
-              <h3 className="text-lg font-bold mb-1">6 Months Plan</h3>
-              <p className="text-xs text-gray-400 mb-4">Ideal for the full football season</p>
-              <div className="text-3xl font-black text-white mb-6">
-                39.00 {config.currencySymbol}
-              </div>
-              <ul className="space-y-2.5 text-xs text-gray-300">
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>Full Sports Coverage</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>Smart TV & Firestick Setup</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>Anti-Freeze 9.0 Protection</span>
-                </li>
-                <li className="flex items-center gap-2">
-                  <CheckCircle2 size={14} className="text-[#FF1E27]" />
-                  <span>Fast WhatsApp Support</span>
-                </li>
-              </ul>
-            </div>
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 w-full py-3 text-center bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition-all"
-            >
-              Order 6 Months
-            </a>
-          </div>
-        </div>
-      </section>
+      {/* Shared Pricing Table Section */}
+      <PricingSection
+        currencySymbol={config.currencySymbol}
+        currencyCode={config.currency}
+        contextNote={`${config.name} Portal`}
+        copy={{
+          eyebrow: 'Transparent Pricing',
+          title: `Choose Your ${config.name} VIP Plan`,
+          subtitle: 'Instant WhatsApp delivery with M3U, Xtream Codes, and step-by-step setup.',
+        }}
+      />
 
       {/* Regional FAQ Section */}
       <section className="py-16 bg-[#0c0c0c] border-t border-white/5">

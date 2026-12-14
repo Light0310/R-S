@@ -2,6 +2,132 @@ import { generateSvgThumbnail } from './imageGenerator';
 import { GoogleGenAI, Type } from '@google/genai';
 import { pool } from '../controllers/seoController';
 import { saveBlogPost, getAllBlogPosts, BlogPostItem } from './blogStorage';
+import { Language } from '../types';
+
+export const SUPPORTED_LANGUAGES: readonly Language[] = ['en', 'fr', 'ar', 'es', 'de', 'nl', 'ru'] as const;
+
+export function normalizeLanguage(lang?: string): Language {
+  if (lang && (SUPPORTED_LANGUAGES as readonly string[]).includes(lang)) {
+    return lang as Language;
+  }
+  return 'en';
+}
+
+const LANGUAGE_LABELS: Record<
+  Language,
+  {
+    name: string;
+    nativeName: string;
+    ctaLabel: string;
+    fallbackTitleSuffix: string;
+    fallbackDescPrefix: string;
+    defaultTopic: string;
+    headingChecklist: string;
+    headingNotes: string;
+    headingSteps: string;
+    headingCta: string;
+    ctaSummary: string;
+  }
+> = {
+  en: {
+    name: 'English',
+    nativeName: 'English',
+    ctaLabel: 'Request Your 24-Hour Test Pass on WhatsApp',
+    fallbackTitleSuffix: 'Practical 2026 Setup & Optimization Guide',
+    fallbackDescPrefix: 'Step-by-step configuration, player settings, and network tuning for',
+    defaultTopic: 'Best Firestick 4K Max & Smart TV Streaming Settings for Zero Buffering (2026)',
+    headingChecklist: 'Core Configuration Checklist',
+    headingNotes: 'Key Technical Notes',
+    headingSteps: 'Quick Verification Steps',
+    headingCta: 'Need a Fast 24-Hour Test Line?',
+    ctaSummary:
+      'Pair your setup with **RedStream™ Anti-Freeze 9.0** nodes for instant 4K playback across Smart TV, Firestick, Apple TV, and mobile devices.',
+  },
+  fr: {
+    name: 'French',
+    nativeName: 'Français',
+    ctaLabel: 'Demander votre test gratuit 24h sur WhatsApp',
+    fallbackTitleSuffix: 'Guide complet de configuration et d’optimisation 2026',
+    fallbackDescPrefix: 'Configuration pas à pas, réglages du lecteur et optimisation réseau pour',
+    defaultTopic: 'Meilleurs réglages Smart TV et Firestick 4K pour le sport en direct sans coupure (2026)',
+    headingChecklist: 'Checklist de configuration essentielle',
+    headingNotes: 'Points techniques clés',
+    headingSteps: 'Étapes de vérification rapide',
+    headingCta: 'Besoin d’un test gratuit de 24 heures ?',
+    ctaSummary:
+      'Associez votre lecteur aux serveurs **RedStream™ Anti-Freeze 9.0** pour profiter d’une fluidité 4K immédiate sur Smart TV, Firestick, Apple TV et mobile.',
+  },
+  ar: {
+    name: 'Arabic',
+    nativeName: 'العربية',
+    ctaLabel: 'اطلب تجربة مجانية لمدة 24 ساعة عبر واتساب',
+    fallbackTitleSuffix: 'دليل الإعداد والتحسين العملي 2026',
+    fallbackDescPrefix: 'خطوات الإعداد الكاملة وضبط المشغل والشبكة لتجربة',
+    defaultTopic: 'أفضل إعدادات تشغيل 4K بدون تقطيع على الشاشات الذكية و Firestick (2026)',
+    headingChecklist: 'قائمة الإعدادات الأساسية',
+    headingNotes: 'ملاحظات تقنية مهمة',
+    headingSteps: 'خطوات التحقق السريع',
+    headingCta: 'هل تريد تجربة مجانية لمدة 24 ساعة؟',
+    ctaSummary:
+      'اربط تطبيقك بسيرفرات **RedStream™ Anti-Freeze 9.0** للحصول على بث 4K مستقر على الشاشات الذكية و Firestick و Apple TV والهواتف.',
+  },
+  es: {
+    name: 'Spanish',
+    nativeName: 'Español',
+    ctaLabel: 'Solicita tu prueba gratuita de 24 horas por WhatsApp',
+    fallbackTitleSuffix: 'Guía práctica de configuración y optimización 2026',
+    fallbackDescPrefix: 'Configuración paso a paso, ajustes de reproductor y red para',
+    defaultTopic: 'Mejores ajustes para ver deporte en 4K sin cortes en Smart TV y Firestick (2026)',
+    headingChecklist: 'Lista de configuración esencial',
+    headingNotes: 'Notas técnicas clave',
+    headingSteps: 'Pasos de verificación rápida',
+    headingCta: '¿Necesitas una prueba rápida de 24 horas?',
+    ctaSummary:
+      'Combina tu reproductor con los nodos **RedStream™ Anti-Freeze 9.0** para disfrutar de 4K estable en Smart TV, Firestick, Apple TV y móvil.',
+  },
+  de: {
+    name: 'German',
+    nativeName: 'Deutsch',
+    ctaLabel: '24-Stunden-Testzugang per WhatsApp anfordern',
+    fallbackTitleSuffix: 'Praxisleitfaden für Einrichtung & Optimierung 2026',
+    fallbackDescPrefix: 'Schritt-für-Schritt-Einrichtung, Player-Optionen und Netzwerk-Tuning für',
+    defaultTopic: 'Beste Smart-TV- und Firestick-4K-Einstellungen für ruckelfreies Sport-Streaming (2026)',
+    headingChecklist: 'Wichtige Konfigurations-Checkliste',
+    headingNotes: 'Zentrale technische Hinweise',
+    headingSteps: 'Schnelle Prüfschritte',
+    headingCta: 'Schnellen 24-Stunden-Testzugang anfordern?',
+    ctaSummary:
+      'Nutze **RedStream™ Anti-Freeze 9.0** für stabiles 4K-Streaming auf Smart TV, Firestick, Apple TV und Mobilgeräten.',
+  },
+  nl: {
+    name: 'Dutch',
+    nativeName: 'Nederlands',
+    ctaLabel: 'Vraag je gratis 24-uurs test aan via WhatsApp',
+    fallbackTitleSuffix: 'Praktische installatie- en optimalisatiegids 2026',
+    fallbackDescPrefix: 'Stapsgewijze configuratie, spelerinstellingen en netwerkoptimalisatie voor',
+    defaultTopic: 'Beste instellingen voor 4K live sport zonder haperingen op Smart TV en Firestick (2026)',
+    headingChecklist: 'Essentiële configuratiechecklist',
+    headingNotes: 'Belangrijke technische tips',
+    headingSteps: 'Snelle verificatiestappen',
+    headingCta: 'Direct een 24-uurs testlijn nodig?',
+    ctaSummary:
+      'Combineer je speler met **RedStream™ Anti-Freeze 9.0** voor directe 4K-kwaliteit op Smart TV, Firestick, Apple TV en mobiel.',
+  },
+  ru: {
+    name: 'Russian',
+    nativeName: 'Русский',
+    ctaLabel: 'Запросить 24-часовой тест в WhatsApp',
+    fallbackTitleSuffix: 'Практическое руководство по настройке и оптимизации 2026',
+    fallbackDescPrefix: 'Пошаговая настройка плеера, декодера и сети для',
+    defaultTopic: 'Лучшие настройки Smart TV и Firestick 4K для трансляций без буферизации (2026)',
+    headingChecklist: 'Базовый чек-лист настройки',
+    headingNotes: 'Ключевые технические заметки',
+    headingSteps: 'Быстрая проверка подключения',
+    headingCta: 'Нужен быстрый тест на 24 часа?',
+    ctaSummary:
+      'Используйте узлы **RedStream™ Anti-Freeze 9.0** для стабильного воспроизведения 4K на Smart TV, Firestick, Apple TV и смартфонах.',
+  },
+};
 
 interface Snippet {
   url: string;
@@ -11,330 +137,370 @@ interface Snippet {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Curated high-converting IPTV SEO topics for instant generation
-const CURATED_IPTV_TOPICS = [
+const ARTICLE_ARCHETYPES = [
   {
-    topic: 'How to Fix IPTV Buffering and Freezing in 2026',
-    slug: 'fix-iptv-buffering-freezing-guide',
-    description: 'Stop buffering now. Learn the top tested technical fixes for IPTV lag, ISP throttling, buffer size tuning, and DNS optimization.',
-    tags: ['buffering fix', 'iptv lag', 'troubleshooting', 'streaming guide']
+    name: 'Technical Troubleshooting Deep-Dive',
+    instruction:
+      'Structure the article as an engineering troubleshooting lab: start with root causes (ISP throttling, Wi-Fi packet loss, software decoding bottlenecks), then provide numbered diagnostic checks, exact player settings, and a concise summary table.',
   },
   {
-    topic: 'Best IPTV Players for Android TV and Firestick (2026 Edition)',
-    slug: 'best-iptv-players-android-tv-firestick',
-    description: 'Compare the top IPTV player apps including TiviMate, IBO Player, IPTV Smarters Pro, and XCIPTV with setup recommendations.',
-    tags: ['iptv players', 'tivimate', 'firestick', 'android tv']
+    name: 'Device & App Setup Walkthrough',
+    instruction:
+      'Structure the article as a clear step-by-step installation walkthrough for living-room screens (Firestick, Smart TV, Android TV, Apple TV): cover prerequisites, Downloader codes or App Store steps, playlist/Xtream login, and EPG calibration.',
   },
   {
-    topic: 'Complete Guide to Setting Up IPTV on Apple TV and iOS',
-    slug: 'setup-iptv-apple-tv-ios-guide',
-    description: 'Step-by-step instructions to configure high-speed IPTV streaming on Apple TV 4K, iPhone, and iPad with zero stutter.',
-    tags: ['apple tv', 'ios iptv', 'setup guide', '4k streaming']
+    name: 'App & Hardware Comparison Benchmark',
+    instruction:
+      'Structure the article as a head-to-head comparison & buyer benchmark: compare top streaming players or devices across zapping speed, 4K HDR codec support, EPG layout, and price-to-performance with a clear Markdown comparison matrix.',
   },
   {
-    topic: 'IPTV vs Traditional Cable and Satellite: Cost and Performance Comparison',
-    slug: 'iptv-vs-cable-satellite-comparison-2026',
-    description: 'Discover why millions are switching to IPTV. Compare channel selections, 4K quality, sports coverage, and annual cost savings.',
-    tags: ['cord cutting', 'iptv vs cable', 'streaming savings', 'live sports']
+    name: 'Live Sports Broadcast Optimization',
+    instruction:
+      'Structure the article around high-traffic live sports nights (Champions League, Premier League, F1, UFC): explain 50/60fps frame-rate matching, audio track switching, low-latency buffer tuning, and multi-view options.',
   },
-  {
-    topic: 'How to Watch Live Champions League and Premier League in 4K on IPTV',
-    slug: 'watch-live-sports-champions-league-premier-league-iptv',
-    description: 'The ultimate guide to streaming live Premier League, Champions League, La Liga, and UFC events in 60fps Ultra HD.',
-    tags: ['live sports', 'premier league', 'champions league', '4k sports']
-  }
-];
+] as const;
+
+function pickArchetype(queryString: string) {
+  const lower = queryString.toLowerCase();
+  if (/(buffer|freeze|lag|fix|slow|throttl)/.test(lower)) return ARTICLE_ARCHETYPES[0];
+  if (/(setup|install|configure|tivimate|samsung|lg|apple|firestick)/.test(lower)) return ARTICLE_ARCHETYPES[1];
+  if (/(vs|best|compare|alternative|save|cost|top)/.test(lower)) return ARTICLE_ARCHETYPES[2];
+  if (/(league|ufc|f1|sport|match|football)/.test(lower)) return ARTICLE_ARCHETYPES[3];
+
+  const hash = queryString.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  return ARTICLE_ARCHETYPES[hash % ARTICLE_ARCHETYPES.length];
+}
+
+function toCleanSlug(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+}
 
 export async function generateArticle(
   queryString: string,
   snippets: Snippet[] = [],
-  recentArticles: { title: string; slug: string }[] = []
-): Promise<{ title: string; content: string; slug: string; description: string; tags: string[]; cover_image?: string }> {
+  recentArticles: { title: string; slug: string }[] = [],
+  lang: Language = 'en'
+): Promise<{
+  title: string;
+  content: string;
+  slug: string;
+  description: string;
+  tags: string[];
+  cover_image?: string;
+  usedFallback?: boolean;
+  aiWarning?: string;
+}> {
+  const targetLang = normalizeLanguage(lang);
+  const langMeta = LANGUAGE_LABELS[targetLang];
   let ai: GoogleGenAI | null = null;
+  let lastAiError: string | undefined;
   if (process.env.GEMINI_API_KEY) {
     try {
       ai = new GoogleGenAI({
         apiKey: process.env.GEMINI_API_KEY,
         httpOptions: {
           headers: {
-            'User-Agent': 'aistudio-build'
-          }
-        }
+            'User-Agent': 'aistudio-build',
+          },
+        },
       });
-    } catch (err: any) {
-      console.warn('[Content Generator] Could not initialize Gemini client:', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      lastAiError = msg;
+      console.warn('[Content Generator] Could not initialize Gemini client:', msg);
     }
+  } else {
+    lastAiError = 'GEMINI_API_KEY is not configured';
   }
 
-  const cleanSlug = queryString
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '');
+  const cleanSlug = toCleanSlug(queryString) || `streaming-guide-${targetLang}-${Date.now()}`;
+  const archetype = pickArchetype(queryString);
 
   if (ai) {
     let retries = 0;
-    const delays = [3000, 10000];
+    const delays = [2500, 8000];
 
     while (retries <= delays.length) {
       try {
-        console.log(`[Content Generator] Generating AI blog post with Gemini for: "${queryString}" (Attempt ${retries + 1})...`);
-        
-        const snippetsContext = snippets.length > 0
-          ? snippets
-              .map((s, i) => `Source ${i + 1}: ${s.title || 'No Title'} (${s.url})\nSnippet: ${s.snippet || 'No Content'}`)
-              .join('\n\n')
-          : 'Focus on modern streaming technology, ISP throttling bypass, network caching, player apps (TiviMate, IBO Player, IPTV Smarters), and RedStream 4K servers.';
+        console.log(
+          `[Content Generator] Generating AI blog post (${targetLang.toUpperCase()} / ${archetype.name}) for: "${queryString}" (Attempt ${retries + 1})...`
+        );
 
-        const recentArticlesContext = recentArticles.length > 0
-          ? `\nRecent Articles to Interlink:\n` + recentArticles.map(a => `- "${a.title}" (URL: /blog/${a.slug})`).join('\n')
-          : '';
+        const snippetsContext =
+          snippets.length > 0
+            ? snippets
+                .map((s, i) => `Source ${i + 1}: ${s.title || 'No Title'} (${s.url})\nSnippet: ${s.snippet || 'No Content'}`)
+                .join('\n\n')
+            : 'Focus on practical 2026 streaming hardware, 4K/60fps decoding, ISP throttling prevention, player apps (TiviMate, IBO Player, IPTV Smarters Pro, XCIPTV), and RedStream servers.';
+
+        const recentArticlesContext =
+          recentArticles.length > 0
+            ? `\nRecent Articles to Interlink (use these exact /${targetLang}/blog/... paths):\n` +
+              recentArticles.map(a => `- "${a.title}" -> /${targetLang}/blog/${a.slug}`).join('\n')
+            : '';
 
         const prompt = `
-You are a World-Class Technical SEO Content Architect and Streaming Specialist writing for a human audience.
-Write a comprehensive, engaging, and highly unique blog post targeting the topic: "${queryString}".
+You are a Senior Streaming & Network Engineer writing practical editorial guides for RedStream.
+Write a unique, concrete, genuinely helpful article targeting the topic: "${queryString}".
+
+Target Language: Write ALL article text (title, content, description, tags, and FAQ) natively and fluently in **${langMeta.name} (${langMeta.nativeName})**.
+URL Slug Rule: The \`slug\` field MUST always be ASCII lowercase hyphenated Latin characters only (a-z, 0-9, hyphens; 3-8 descriptive words, e.g. "configure-iptv-smarters-samsung-tizen-2026").
+
+Article Style Angle: ${archetype.name}
+${archetype.instruction}
 
 Strict Guidelines:
-1. Tone & Style: STRICTLY HUMAN, conversational, and relatable. Use first-person plural ("we") or second-person ("you"). Avoid generic AI openings ("In the rapidly evolving world of...", "In today's digital age"). Avoid robotic transitions ("Furthermore", "Moreover", "In conclusion"). Use analogies, storytelling, and real-world scenarios to avoid repeating previous content structures.
-2. Sources & Reliability: Ground your article in REAL facts, current events, true technical specifications, and reliable data. Do not repeat the same generic IPTV advice over and over. Introduce unique angles, recent device updates, and actual networking facts.
-3. Structure: Use clear Markdown with one # Title, multiple ## Subheadings, and ### for deep dives. Include a FAQ section at the end for Google Featured Snippets.
-4. Content Depth: Write at least 800-1200 words. Do NOT repeat the same paragraphs in different words. Each section must provide distinct, actionable value.
-5. Value: Provide real technical steps, app names, DNS tips (1.1.1.1 / 8.8.8.8), buffer settings, and hardware recommendations.
-6. Internal Links:${recentArticlesContext ? ` Insert 1-2 natural contextual internal links to these recent posts:${recentArticlesContext}` : ' (None)'}
-7. RedStream Call to Action (CTA): Smoothly integrate a CTA box at the end recommending RedStream (Premium servers, 4K Ultra HD) with a link to claim a 24H Free Trial on WhatsApp: https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20guide%20and%20want%20a%20free%20trial.
-8. Safety: Never use "Piracy" directly. Refer to "Premium Streaming Solutions", "Private Server Hosting".
+1. Voice & Clarity: Write like a real engineer speaking natively in ${langMeta.name} to a reader. Ban generic filler openings and ban robotic transitions.
+2. Uniqueness & Depth: Write 850-1200 words with concrete settings, real device model behavior (Firestick 4K Max, Samsung Tizen, LG webOS, Apple TV 4K), Markdown tables or checklists, and a concise 3-4 item FAQ section at the end.
+3. Internal Links:${recentArticlesContext || ' None'}
+4. Call to Action: End with a natural section in ${langMeta.name} recommending a 24-Hour Test Pass with RedStream via WhatsApp: https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20guide%20and%20want%20a%20free%20trial.
+5. Compliance: Keep language focused on high-speed 4K streaming infrastructure, private CDN servers, and compatible media players.
 
-Context (if any):
+Research Notes:
 ${snippetsContext}
 
-Output strictly valid JSON according to the schema.`;
+Return strictly valid JSON matching the schema.`;
 
+        // NOTE: Do not combine `tools: [{ googleSearch: {} }]` with `responseMimeType: 'application/json'`,
+        // as Gemini rejects tool grounding alongside structured JSON output.
         const response = await ai.models.generateContent({
           model: 'gemini-2.5-flash',
           contents: prompt,
           config: {
-            tools: [{ googleSearch: {} }],
+            temperature: 0.75,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
               properties: {
-                title: { type: Type.STRING, description: 'The optimized blog post headline.' },
-                content: { type: Type.STRING, description: 'The complete blog post body in Markdown.' },
-                slug: { type: Type.STRING, description: 'A lowercase, hyphen-separated url-friendly string.' },
-                description: { type: Type.STRING, description: 'Compelling SEO meta description (140-160 chars).' },
+                title: { type: Type.STRING, description: `Compelling, specific blog post headline written in ${langMeta.name}.` },
+                content: { type: Type.STRING, description: `Complete Markdown body in ${langMeta.name} without frontmatter.` },
+                slug: { type: Type.STRING, description: 'ASCII lowercase hyphenated URL slug (a-z, 0-9, hyphens only).' },
+                description: { type: Type.STRING, description: `SEO meta description in ${langMeta.name} (135-160 chars).` },
                 tags: {
                   type: Type.ARRAY,
                   items: { type: Type.STRING },
-                  description: '3 to 5 highly relevant SEO tags.'
-                }
+                  description: `3 to 5 concise topic tags in ${langMeta.name}.`,
+                },
               },
-              required: ['title', 'content', 'slug', 'description', 'tags']
-            }
-          }
+              required: ['title', 'content', 'slug', 'description', 'tags'],
+            },
+          },
         });
 
         const dataStr = response.text?.trim() || '';
-        const articleData = JSON.parse(dataStr);
-        
-        // --- Generate Image using Free AI API (Pollinations) ---
-        let base64Image = undefined;
+        const articleData = JSON.parse(dataStr) as {
+          title?: string;
+          content?: string;
+          slug?: string;
+          description?: string;
+          tags?: string[];
+        };
+
+        const finalTitle = articleData.title?.trim() || `${queryString}: ${langMeta.fallbackTitleSuffix}`;
+        const finalDesc =
+          articleData.description?.trim() ||
+          `${langMeta.fallbackDescPrefix} ${queryString} (4K Ultra HD).`;
+        const finalTags =
+          Array.isArray(articleData.tags) && articleData.tags.length > 0
+            ? articleData.tags
+            : ['4k streaming', 'setup guide', 'smart tv', 'firestick'];
+
+        let coverSvgDataUri: string | undefined;
         try {
-          console.log(`[Content Generator] Generating cover image via Pollinations AI for: ${articleData.title}`);
-          base64Image = generateSvgThumbnail(articleData.title || queryString, articleData.description);
-        } catch(e) { console.error('SVG Gen Error', e) }
+          console.log(`[Content Generator] Generating editorial SVG cover for: ${finalTitle}`);
+          coverSvgDataUri = generateSvgThumbnail(finalTitle, finalDesc, finalTags);
+        } catch (imgErr) {
+          console.error('[Content Generator] SVG Gen Error:', imgErr);
+        }
 
         return {
-          title: articleData.title || `Ultimate Guide: ${queryString}`,
-          content: articleData.content || generateFallbackContent(queryString, snippets),
-          slug: (articleData.slug || cleanSlug).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''),
-          description: articleData.description || `Comprehensive guide on ${queryString}. Learn tips, tricks, and setup steps for uninterrupted 4K IPTV streaming.`,
-          tags: articleData.tags && articleData.tags.length > 0 ? articleData.tags : ['iptv', 'streaming', 'guide', '4k'],
-          cover_image: base64Image
+          title: finalTitle,
+          content: articleData.content?.trim() || generateFallbackContent(queryString, snippets, targetLang),
+          slug: toCleanSlug(articleData.slug || cleanSlug) || cleanSlug,
+          description: finalDesc,
+          tags: finalTags,
+          cover_image: coverSvgDataUri,
+          usedFallback: false,
         };
-    } catch (error: any) {
-        console.error(`[Content Generator] Gemini API error on attempt ${retries + 1}:`, error.message);
+      } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
+        lastAiError = msg;
+        console.error(`[Content Generator] Gemini API error on attempt ${retries + 1}:`, msg);
+        const isNonRetryableAuthError =
+          msg.includes('API_KEY_INVALID') ||
+          msg.includes('API key not valid') ||
+          msg.includes('PERMISSION_DENIED') ||
+          msg.includes('"code":400') ||
+          msg.includes('"code":401') ||
+          msg.includes('"code":403');
+        if (isNonRetryableAuthError) {
+          console.error('[Content Generator] Non-retryable Gemini API auth/argument error. Aborting retries.');
+          break;
+        }
         if (retries < delays.length) {
-          console.log(`[Content Generator] Retrying in ${delays[retries] / 1000} seconds...`);
+          console.log(`[Content Generator] Retrying in ${delays[retries] / 1000}s...`);
           await sleep(delays[retries]);
           retries++;
         } else {
-          console.error('[Content Generator] Max retries reached. Switching to high-quality fallback template.');
+          console.error('[Content Generator] Max retries reached. Using structured fallback content.');
           break;
         }
       }
     }
   }
 
-  // High-Quality Structured Fallback Template
-  console.log(`[Content Generator] Generating expert fallback article for: "${queryString}"`);
-  
-  // --- Generate Image using Free AI API (Pollinations) for Fallback ---
-  let fallbackImage = undefined;
+  console.log(`[Content Generator] Generating structured fallback article (${targetLang}) for: "${queryString}"`);
+  const fallbackTitle = `${queryString}: ${langMeta.fallbackTitleSuffix}`;
+  const fallbackDesc = `${langMeta.fallbackDescPrefix} ${queryString} (4K Ultra HD).`;
+  const fallbackTags = ['4k streaming', 'setup guide', 'smart tv', 'firestick'];
+
+  let fallbackImage: string | undefined;
   try {
-    fallbackImage = generateSvgThumbnail(queryString, `Comprehensive guide on ${queryString}.`);
-  } catch(e) { console.error('SVG Gen Error', e) }
+    fallbackImage = generateSvgThumbnail(fallbackTitle, fallbackDesc, fallbackTags);
+  } catch (imgErr) {
+    console.error('[Content Generator] Fallback SVG Gen Error:', imgErr);
+  }
 
   return {
-    title: `How to Optimize ${queryString}: The Complete 2026 Guide`,
-    content: generateFallbackContent(queryString, snippets),
+    title: fallbackTitle,
+    content: generateFallbackContent(queryString, snippets, targetLang),
     slug: cleanSlug,
-    description: `Complete guide on ${queryString}. Discover the top technical solutions, recommended players, and network optimizations for 2026.`,
-    tags: ['iptv', 'streaming guide', 'troubleshooting', 'smart tv', 'firestick'],
-    cover_image: fallbackImage
+    description: fallbackDesc,
+    tags: fallbackTags,
+    cover_image: fallbackImage,
+    usedFallback: true,
+    aiWarning: lastAiError || 'GEMINI_API_KEY is missing or invalid',
   };
 }
 
-function generateFallbackContent(queryString: string, snippets: Snippet[] = []): string {
-  const snippetBulletPoints = snippets.length > 0
-    ? snippets
-        .map(s => `* **${s.title || 'Technical Reference'}** — _${s.snippet || 'Key configuration details extracted from live streaming benchmarks.'}_`)
-        .slice(0, 4)
-        .join('\n')
-    : `* **Connection Stability**: High-bitrate 4K streams require consistent throughput over raw peak speed.
-* **Hardware Acceleration**: Use players that support hardware decoding (HW+) to reduce CPU throttling.
-* **Buffer Cache Sizing**: Increase buffer size to 5–10 seconds in your player settings.`;
+function generateFallbackContent(queryString: string, snippets: Snippet[] = [], lang: Language = 'en'): string {
+  const langMeta = LANGUAGE_LABELS[normalizeLanguage(lang)];
+  const snippetBulletPoints =
+    snippets.length > 0
+      ? snippets
+          .map(s => `* **${s.title || 'Technical Reference'}** — _${s.snippet || 'Configuration benchmark notes.'}_`)
+          .slice(0, 4)
+          .join('\n')
+      : `* **Throughput Consistency**: Sustained 25+ Mbps stability matters more for 4K HDR than raw burst speed.
+* **Hardware Decoding (HW+)**: Offload H.265/HEVC decoding to your device GPU to prevent audio desync.
+* **Frame-Rate Matching (AFR)**: Match 50Hz/60Hz output for live sports and 24Hz for cinema VOD.`;
 
-  return `# How to Master ${queryString} (Ultimate 2026 Guide)
+  return `# ${queryString}: ${langMeta.fallbackTitleSuffix}
 
-Streaming entertainment has undergone a massive evolution, and mastering **${queryString}** is one of the most impactful ways to elevate your home viewing experience. Whether you are watching live sports, high-octane 4K movies, or international channels, having the right configuration prevents common headaches like stream buffering, audio de-sync, and ISP throttling.
+**${queryString}** — ${langMeta.fallbackDescPrefix} ${queryString}.
 
----
+## ${langMeta.headingChecklist}
 
-## Key Technical Factors for Uninterrupted Streaming
+| Component | Recommended Setting | Why It Matters |
+| :--- | :--- | :--- |
+| **Player App** | TiviMate, IBO Player, or IPTV Smarters Pro | Fast EPG parsing and hardware decoder support |
+| **Decoder Mode** | Hardware (HW / HW+) | Eliminates frame drops on 4K 60fps streams |
+| **Buffer Size** | Small for Live Sports / Medium for VOD | Keeps live delay low while absorbing jitter |
+| **DNS Servers** | \`1.1.1.1\` / \`8.8.8.8\` | Bypasses congested ISP DNS resolvers |
 
-To achieve pristine, broadcast-grade playback, several core variables must be aligned:
-
-### 1. Network Latency & ISP Throttling
-Many Internet Service Providers (ISPs) intentionally throttle high-bandwidth video streams during peak hours (such as major football derbies or pay-per-view events). 
-* **Fix**: Use custom DNS settings such as Cloudflare DNS (\`1.1.1.1\`) or Google DNS (\`8.8.8.8\`) directly on your router or streaming device.
-
-### 2. Wi-Fi vs. Wired Ethernet
-While 5GHz Wi-Fi is fast, physical walls and radio interference can cause momentary packet loss that halts live video packets.
-* **Fix**: Whenever possible, connect your Smart TV or Android box via Cat6 Ethernet.
-
----
-
-## Expert Recommendations & Verified Solutions
-
-Based on deep performance analysis:
+## ${langMeta.headingNotes}
 
 ${snippetBulletPoints}
 
----
+## ${langMeta.headingSteps}
 
-## Step-by-Step Optimization Setup
+1. Ethernet / Wi-Fi 5 GHz: minimize packet loss during peak broadcast hours.
+2. Auto Frame Rate (AFR): enable 50/60Hz playback matching on your TV or streaming box.
+3. EPG Cache Refresh: restart the app after loading Xtream Codes or M3U credentials.
 
-| Step | Action | Recommended Configuration |
-| :--- | :--- | :--- |
-| **01** | **Player Selection** | Install TiviMate, IBO Player, or IPTV Smarters Pro |
-| **02** | **Buffer Size** | Set buffer cache to **Medium / Large (5s - 10s)** |
-| **03** | **Video Decoder** | Switch from Software (SW) to **Hardware (HW+)** |
-| **04** | **DNS Optimization** | Set Primary DNS to \`1.1.1.1\` and Secondary to \`8.8.8.8\` |
+## ${langMeta.headingCta}
 
----
+${langMeta.ctaSummary}
 
-## Why Choose RedStream IPTV for Zero-Lag Streaming?
-
-Even the best configuration cannot compensate for an overloaded or unstable server. That is why **RedStream IPTV** is built on **Anti-Freeze 9.0 redundant cloud clusters** with dedicated European and global CDN nodes.
-
-### What You Get with RedStream:
-* ⚡ **20,000+ Live Global Channels** (Sports, News, Entertainment, PPV)
-* 🎬 **60,000+ Blockbuster Movies & VOD Series** updated daily
-* 📺 **Full HD, 4K & Ultra HD Streams** with 60fps sports channels
-* 📱 **100% Compatibility**: Samsung & LG Smart TVs, Fire TV Stick, Android TV, Apple TV, PC & Mobile
-* 🛡️ **99.9% Uptime SLA** with 24/7 dedicated customer assistance
-
----
-
-### 🎁 Ready to Experience the Difference?
-
-👉 **[Claim Your 24-Hour Free Trial on WhatsApp](https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20guide%20on%20${encodeURIComponent(queryString)}%20and%20want%20a%20free%20trial.)** — Set up in under 5 minutes with our support team!`;
+👉 **[${langMeta.ctaLabel}](https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20guide%20on%20${encodeURIComponent(queryString)}%20and%20want%20a%20free%20trial.)**`;
 }
 
-/**
- * Main execution function to generate and permanently save an AI article.
- * Can take a custom keyword/topic or automatically pick from queue / curated topics.
- */
-
-async function generateUniqueSeoTopic(existingTitles: string[]): Promise<string> {
+async function generateUniqueSeoTopic(existingTitles: string[], lang: Language = 'en'): Promise<string> {
+  const targetLang = normalizeLanguage(lang);
+  const langMeta = LANGUAGE_LABELS[targetLang];
+  if (!process.env.GEMINI_API_KEY) {
+    return langMeta.defaultTopic;
+  }
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const prompt = `
-You are an expert SEO strategist in the IPTV, Streaming, and Cord-Cutting niche.
-Your task is to generate a HIGHLY UNIQUE, highly searched, low-competition blog post topic (keyword).
+You are an expert Technical SEO strategist in the Smart TV, Streaming Hardware, and 4K Sports Broadcasting niche.
+Generate ONE highly specific, high-intent blog post topic written natively in **${langMeta.name} (${langMeta.nativeName})** that does NOT overlap with any of these existing articles:
+${existingTitles.map(t => `- ${t}`).join('\n')}
 
-IMPORTANT: You must NOT generate any topic that overlaps with the following existing articles:
-${existingTitles.map(t => '- ' + t).join('\n')}
+Examples of specific, non-overlapping angles (adapt naturally into ${langMeta.name}):
+- Apple TV 4K vs Nvidia Shield Pro for 60FPS Sports Streaming in 2026
+- How to Configure EPG Time Offset and Catch-Up TV on TiviMate
+- LG WebOS vs Samsung Tizen: Best Native Apps for 4K Live TV
+- Fixing Audio Sync and HEVC Stutter on Fire TV Stick 4K Max
 
-Return ONLY the topic string, nothing else. Example: "How to fix IPTV buffering on Firestick 2026"
-    `;
+Return ONLY the topic string in ${langMeta.name}, nothing else.`;
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: prompt,
-      config: {
-        temperature: 0.9,
-        tools: [{ googleSearch: {} }],
-      }
+      config: { temperature: 0.9 },
     });
-    return response.text?.trim() || 'Ultimate Guide to 4K IPTV Streaming 2026';
+    return response.text?.trim().replace(/^["']|["']$/g, '') || langMeta.defaultTopic;
   } catch (error) {
-    console.error('Error generating unique topic:', error);
-    return 'Best Streaming Devices for 4K IPTV 2026';
+    console.error('[Content Generator] Error generating unique topic:', error);
+    return langMeta.defaultTopic;
   }
 }
 
-
-async function sanitizeQuery(rawQuery: string): Promise<string> {
+async function sanitizeQuery(rawQuery: string, lang: Language = 'en'): Promise<string> {
   if (!process.env.GEMINI_API_KEY) return rawQuery;
+  const langMeta = LANGUAGE_LABELS[normalizeLanguage(lang)];
   try {
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-    const prompt = `You are an SEO Query Sanitizer.
-Your job is to take a raw search query (which might contain typos, bad grammar, or be a fractured search string like "what is download be aftnews") and turn it into a clean, logical, and highly readable blog post topic.
+    const prompt = `Clean up this blog topic query into a crisp, grammatical topic in ${langMeta.name} (${langMeta.nativeName}) without translating it out of ${langMeta.name} or changing its core intent.
 Raw Query: "${rawQuery}"
-
-If the query is already clean and logical, just return it as is.
-If the query has typos or is illogical, fix it (e.g., "download be aftnews" -> "How to use Downloader by AFTVnews").
-
-Return ONLY the cleaned query string, nothing else.`;
+Return ONLY the cleaned topic string.`;
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: prompt,
-      config: { temperature: 0.1 }
+      config: { temperature: 0.1 },
     });
-    return response.text?.trim() || rawQuery;
+    return response.text?.trim().replace(/^["']|["']$/g, '') || rawQuery;
   } catch (error) {
     console.error('[Content Generator] Error in sanitizeQuery:', error);
     return rawQuery;
   }
 }
 
-export async function executeAutoContentGeneration(customQuery?: string): Promise<{
+export async function executeAutoContentGeneration(
+  customQuery?: string,
+  lang: Language = 'en'
+): Promise<{
   success: boolean;
   message: string;
   post?: BlogPostItem;
 }> {
   try {
+    const targetLang = normalizeLanguage(lang);
     let targetQuery = customQuery?.trim();
     let snippets: Snippet[] = [];
     let queryId: number | null = null;
 
-    // If no custom query provided, attempt to pick from database
-    if (!targetQuery && process.env.SQL_HOST) {
+    const existingPosts = await getAllBlogPosts(targetLang);
+    const existingSlugs = new Set(existingPosts.map(p => p.slug));
+    const existingTitles = existingPosts.map(p => p.title);
+
+    if (!targetQuery && targetLang === 'en' && process.env.SQL_HOST) {
       try {
         const client = await pool.connect();
         try {
-          // 1. Try completed queries first
           const completedRes = await client.query(`
-            SELECT sq.id, sq.query_string 
+            SELECT sq.id, sq.query_string
             FROM search_queries sq
             WHERE sq.status = 'completed'
             ORDER BY sq.id ASC
           `);
 
-          const existingPosts = await getAllBlogPosts();
-          const existingSlugs = new Set(existingPosts.map(p => p.slug));
-
           for (const row of completedRes.rows) {
-            const slug = row.query_string.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+            const slug = toCleanSlug(row.query_string);
             if (!existingSlugs.has(slug)) {
               targetQuery = row.query_string;
               queryId = row.id;
@@ -342,10 +508,9 @@ export async function executeAutoContentGeneration(customQuery?: string): Promis
             }
           }
 
-          // 2. If no completed fresh query, try pending queries
           if (!targetQuery) {
             const pendingRes = await client.query(`
-              SELECT sq.id, sq.query_string 
+              SELECT sq.id, sq.query_string
               FROM search_queries sq
               WHERE sq.status = 'pending'
               ORDER BY sq.id ASC
@@ -354,69 +519,80 @@ export async function executeAutoContentGeneration(customQuery?: string): Promis
             if (pendingRes.rows.length > 0) {
               targetQuery = pendingRes.rows[0].query_string;
               queryId = pendingRes.rows[0].id;
-              // Mark as completed
               await client.query(`UPDATE search_queries SET status = 'completed' WHERE id = $1`, [queryId]);
             }
           }
 
-          // 3. If queryId found, fetch snippets
           if (queryId) {
-            const snipsRes = await client.query(`
-              SELECT url, title, snippet 
-              FROM link_targets 
-              WHERE source_query_id = $1
-            `, [queryId]);
-            snippets = snipsRes.rows;
+            try {
+              const snipsRes = await client.query(
+                `SELECT url, title, snippet FROM link_targets WHERE source_query_id = $1`,
+                [queryId]
+              );
+              snippets = snipsRes.rows;
+            } catch {
+              // link_targets table may not exist in Firestore-first environments
+            }
           }
         } finally {
           client.release();
         }
-      } catch (dbErr: any) {
-        console.warn('[Content Generator] DB query warning:', dbErr.message);
+      } catch (dbErr: unknown) {
+        const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
+        console.warn('[Content Generator] Postgres query lookup skipped:', msg);
       }
     }
 
-    // If no target query, generate a strictly unique SEO topic
     if (!targetQuery) {
-      const existingPosts = await getAllBlogPosts();
-      const existingTitles = existingPosts.map(p => p.title);
-      targetQuery = await generateUniqueSeoTopic(existingTitles);
-      console.log('[Content Generator] Generated unique SEO topic:', targetQuery);
+      targetQuery = await generateUniqueSeoTopic(existingTitles, targetLang);
+      console.log(`[Content Generator] Generated unique SEO topic (${targetLang}):`, targetQuery);
     } else {
-      console.log(`[Content Generator] Sanitizing raw query: "${targetQuery}"`);
-      targetQuery = await sanitizeQuery(targetQuery);
-      console.log(`[Content Generator] Sanitized query result: "${targetQuery}"`);
+      console.log(`[Content Generator] Sanitizing query (${targetLang}): "${targetQuery}"`);
+      targetQuery = await sanitizeQuery(targetQuery, targetLang);
     }
 
-    // Get recent articles for interlinking
-    const existingPosts = await getAllBlogPosts();
-    const recentArticles = existingPosts.slice(0, 3).map(p => ({ title: p.title, slug: p.slug }));
+    const recentArticles = existingPosts.slice(0, 4).map(p => ({ title: p.title, slug: p.slug }));
+    const generated = await generateArticle(targetQuery, snippets, recentArticles, targetLang);
 
-    // Generate the article
-    const generated = await generateArticle(targetQuery, snippets, recentArticles);
+    if (generated.usedFallback && process.env.ALLOW_FALLBACK_BLOG !== 'true') {
+      return {
+        success: false,
+        message: `Gemini AI generation failed (${generated.aiWarning || 'API key invalid or missing'}). Verify GEMINI_API_KEY in environment variables; fallback template was not published.`,
+      };
+    }
 
-    // Save permanently to Disk Markdown + JSON + PostgreSQL
+    // Ensure slug uniqueness so newly generated articles do not overwrite existing ones
+    let finalSlug = generated.slug;
+    if (existingSlugs.has(finalSlug)) {
+      finalSlug = `${finalSlug}-${new Date().getFullYear()}`;
+      if (existingSlugs.has(finalSlug)) {
+        finalSlug = `${generated.slug}-${Date.now().toString().slice(-4)}`;
+      }
+    }
+
     const savedPost = await saveBlogPost({
       title: generated.title,
-      slug: generated.slug,
+      slug: finalSlug,
+      lang: targetLang,
       content: generated.content,
       description: generated.description,
       tags: generated.tags,
-      author: 'RedStream Expert',
+      author: 'RedStream Engineering Team',
       status: 'published',
-      cover_image: (generated as any).cover_image,
+      cover_image: generated.cover_image,
     });
 
     return {
       success: true,
-      message: `Successfully generated and published article: "${savedPost.title}" (/en/blog/${savedPost.slug})`,
-      post: savedPost
+      message: `Successfully generated and published [${targetLang.toUpperCase()}] article: "${savedPost.title}" (/${targetLang}/blog/${savedPost.slug})`,
+      post: savedPost,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Unknown error occurred during content generation.';
     console.error('[Content Generator] Error during generation execution:', error);
     return {
       success: false,
-      message: error.message || 'Unknown error occurred during content generation.'
+      message: msg,
     };
   }
 }

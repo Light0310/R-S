@@ -1,100 +1,104 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { BlogPost, Language, TranslationDictionary } from '../types';
-import { Search, Calendar, Clock, ArrowRight, Tag } from 'lucide-react';
+import { Search, Clock, ArrowRight, Sparkles, BookOpen, Calendar } from 'lucide-react';
+import { useCheckout } from '../context/CheckoutContext';
 
 interface BlogListProps {
   posts: BlogPost[];
   lang: Language;
   t: TranslationDictionary;
-  onNavigate: (view: 'home' | 'blog' | 'post', slug?: string) => void;
+  onNavigate?: (view: 'home' | 'blog' | 'post', slug?: string) => void;
 }
 
-export default function BlogList({ posts, lang, t, onNavigate }: BlogListProps) {
+export function resolvePostCover(post: BlogPost): string {
+  if (post.cover_image) {
+    return post.cover_image
+      .replace('/ultimate_streaming_setup_guide.svg', '/ultimate_iptv_setup_guide.svg')
+      .replace('/samsung_streaming_guide.svg', '/samsung_iptv_guide.svg')
+      .replace('/1000148211-iptv-france.webp', '/1000148211-streaming-france.webp');
+  }
+  if (post.slug.includes('samsung')) return '/samsung_iptv_guide.svg';
+  if (post.slug.includes('setup') || post.slug.includes('tivimate') || post.slug.includes('firestick')) {
+    return '/ultimate_iptv_setup_guide.svg';
+  }
+  if (post.slug.includes('future')) return '/future_streaming_trends_2026.svg';
+  return '/redstream_blog_cover.svg';
+}
+
+export default function BlogList({ posts, lang, t }: BlogListProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const { openCheckout } = useCheckout();
 
-  // Extract all unique tags for the current posts
   const allTags = useMemo(() => {
     const tagsSet = new Set<string>();
     posts.forEach(post => {
-      if (post.tags) {
-        post.tags.forEach(tag => tagsSet.add(tag));
-      }
+      post.tags?.forEach(tag => {
+        if (tag) tagsSet.add(tag);
+      });
     });
-    return Array.from(tagsSet);
+    return Array.from(tagsSet).slice(0, 10);
   }, [posts]);
 
-  // Filter posts based on search query and selected tag
   const filteredPosts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return posts.filter(post => {
-      const matchesSearch = 
-        post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        post.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        post.content.toLowerCase().includes(searchQuery.toLowerCase());
-      
-      const matchesTag = !selectedTag || (post.tags && post.tags.includes(selectedTag));
+      const matchesSearch =
+        !q ||
+        post.title.toLowerCase().includes(q) ||
+        post.description.toLowerCase().includes(q) ||
+        post.content.toLowerCase().includes(q);
 
+      const matchesTag = !selectedTag || (post.tags && post.tags.includes(selectedTag));
       return matchesSearch && matchesTag;
     });
   }, [posts, searchQuery, selectedTag]);
 
+  const featuredPost = filteredPosts[0];
+  const gridPosts = filteredPosts.slice(1);
+
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        
-        {/* Brand Logo Banner */}
-        <div className="w-full flex justify-center mb-10">
-          <div className="w-full max-w-xl aspect-[16/10] sm:aspect-[16/9] bg-[#141414] rounded-2xl overflow-hidden border border-white/5 shadow-2xl shadow-[#FF1E27]/5">
-            <img 
-              src="/redstream_blog_cover.svg" 
-              alt="RedStream™ Blog Logo" 
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
+    <div className="min-h-screen bg-[#060608] text-white py-12 sm:py-16 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Editorial Hub Header */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF1E27]/10 border border-[#FF1E27]/25 text-[#FF4D54] text-xs font-bold uppercase tracking-wider mb-3">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>RedStream Editorial &amp; Setup Guides</span>
+            </div>
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white mb-3">
+              {t.blogTitle}
+            </h1>
+            <p className="text-zinc-400 text-base sm:text-lg leading-relaxed">{t.blogSubtitle}</p>
           </div>
-        </div>
 
-        {/* Header Title */}
-        <div className="text-center mb-12">
-          <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-white mb-4">
-            {t.blogTitle}
-          </h1>
-          <p className="text-gray-400 text-lg sm:text-xl max-w-2xl mx-auto font-light">
-            {t.blogSubtitle}
-          </p>
-        </div>
-
-        {/* Filters and Search Bar Container */}
-        <div className="flex flex-col md:flex-row gap-6 mb-12 items-center justify-between">
-          
-          {/* Search Bar */}
-          <div className="relative w-full md:max-w-md">
-            <span className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-500">
-              <Search size={18} />
+          {/* Search Input */}
+          <div className="relative w-full lg:w-80 shrink-0">
+            <span className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-zinc-500">
+              <Search size={17} />
             </span>
             <input
               type="text"
               placeholder={t.searchPlaceholder}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-3 bg-[#141414] border border-white/10 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27] focus:ring-1 focus:ring-[#FF1E27] transition-all"
+              onChange={e => setSearchQuery(e.target.value)}
+              className="w-full ps-10 pe-4 py-3 bg-[#0e0e13] border border-white/10 rounded-xl text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-[#FF1E27] transition-colors"
             />
           </div>
+        </div>
 
-          {/* Tags Categories */}
-          <div className="flex flex-wrap gap-2 justify-center md:justify-end w-full md:w-auto">
+        {/* Category Filter Pills */}
+        {allTags.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-10">
             <button
+              type="button"
               onClick={() => setSelectedTag(null)}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
                 selectedTag === null
-                  ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
-                  : 'bg-[#141414] text-gray-400 border border-white/5 hover:border-white/10'
+                  ? 'bg-white text-black'
+                  : 'bg-[#0e0e13] text-zinc-300 border border-white/[0.08] hover:border-white/25'
               }`}
             >
               {t.allTags}
@@ -102,131 +106,172 @@ export default function BlogList({ posts, lang, t, onNavigate }: BlogListProps) 
             {allTags.map(tag => (
               <button
                 key={tag}
+                type="button"
                 onClick={() => setSelectedTag(tag)}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                className={`px-4 py-2 rounded-full text-xs font-bold transition-all cursor-pointer ${
                   selectedTag === tag
-                    ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
-                    : 'bg-[#141414] text-gray-400 border border-white/5 hover:border-white/10'
+                    ? 'bg-[#FF1E27] text-white'
+                    : 'bg-[#0e0e13] text-zinc-300 border border-white/[0.08] hover:border-white/25'
                 }`}
               >
                 {tag}
               </button>
             ))}
           </div>
-        </div>
+        )}
 
         {/* Empty State */}
         {filteredPosts.length === 0 && (
-          <div className="text-center py-20 bg-[#141414] rounded-2xl border border-white/5">
-            <div className="text-5xl mb-4">🔍</div>
-            <p className="text-gray-400 text-lg font-medium">{t.noPosts}</p>
+          <div className="text-center py-20 bg-[#0e0e13] rounded-2xl border border-white/[0.08]">
+            <p className="text-zinc-400 text-base font-medium mb-4">{t.noPosts}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedTag(null);
+              }}
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white cursor-pointer"
+            >
+              Reset Filters
+            </button>
           </div>
         )}
 
-        {/* Forum Style Posts List */}
-        {filteredPosts.length > 0 && (
-          <div className="mb-12">
-            {/* Forum Header Row */}
-            <div className="bg-[#1a1a1a] border border-white/10 rounded-t-xl hidden md:grid grid-cols-12 gap-4 p-4 text-xs font-extrabold text-gray-400 uppercase tracking-widest shadow-md">
-              <div className="col-span-7 pl-2">Discussions</div>
-              <div className="col-span-2 text-center">Stats</div>
-              <div className="col-span-3 text-right pr-2">Latest Message</div>
-            </div>
-
-            {/* Forum Threads Container */}
-            <div className="bg-[#141414] border-x border-b border-white/10 rounded-b-xl overflow-hidden shadow-2xl">
-              {filteredPosts.map(post => {
-                // Find Cover Image or fallback to standard coverImagePath
-                const coverImage = post.cover_image ? post.cover_image
-                  : post.slug.includes('samsung') 
-                  ? '/samsung_iptv_guide.svg' 
-                  : post.slug.includes('setup')
-                  ? '/ultimate_iptv_setup_guide.svg'
-                  : post.slug.includes('future')
-                  ? '/future_streaming_trends_2026.svg'
-                  : '/redstream_blog_cover.svg';
-
-                // Generate realistic, organic, pseudo-random stats based on the unique slug
-                const seed = post.slug.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-                const views = 1840 + (seed * 37) % 6890;
-                const replies = 14 + (seed * 7) % 89;
-
-                return (
-                  <Link 
-                    to={`/${lang}/blog/${post.slug}`}
-                    key={post.slug}
-                    className="group flex flex-col md:grid md:grid-cols-12 gap-4 p-4 md:p-5 items-center border-b border-white/5 last:border-0 hover:bg-white/[0.02] transition-colors"
-                  >
-                    {/* Thread Info (Title, Author, Icon) */}
-                    <div className="col-span-7 flex items-center gap-4 w-full">
-                      <div className="hidden sm:flex shrink-0 w-12 h-12 rounded-full bg-black items-center justify-center border border-white/10 overflow-hidden shadow-inner group-hover:border-[#FF1E27]/50 transition-colors">
-                        <img 
-                          src="/admin_profile.png" 
-                          alt="Thumbnail" 
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover" 
-                        />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        {post.tags && post.tags.length > 0 && (
-                          <span className="inline-block bg-[#FF1E27]/10 text-[#FF1E27] text-[9px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full mb-1">
-                            {post.tags[0]}
-                          </span>
-                        )}
-                        <h2 className="text-white font-bold text-base md:text-lg leading-snug group-hover:text-[#FF1E27] transition-colors truncate">
-                          {post.title}
-                        </h2>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 mt-1">
-                          <span className="text-[#FF1E27] font-medium">{post.author}</span>
-                          <span className="hidden sm:inline">•</span>
-                          <span className="hidden sm:flex items-center gap-1"><Clock size={12}/> {post.readingTime} {t.minutesRead}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Stats */}
-                    <div className="col-span-2 hidden md:block text-center text-xs text-gray-400 font-mono">
-                      <div><span className="text-gray-300 font-medium">{replies.toLocaleString()}</span> Replies</div>
-                      <div className="opacity-70">{views.toLocaleString()} Views</div>
-                    </div>
-
-                    {/* Last Post Info */}
-                    <div className="col-span-3 flex md:flex-col items-center md:items-end justify-between md:justify-center text-xs text-gray-400 w-full md:pr-2">
-                      <div className="flex items-center gap-2 md:hidden">
-                         <span className="text-white">{replies} replies</span>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-white font-medium mb-0.5">{post.date}</div>
-                        <div className="text-[#FF1E27] hover:underline cursor-pointer">{post.author}</div>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* CTA Promotional Widget */}
-        <div className="mt-20 bg-gradient-to-r from-[#141414] to-[#1e1414] border border-[#FF1E27]/20 rounded-2xl p-8 sm:p-12 text-center relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-[#FF1E27]/5 rounded-full blur-3xl -z-10" />
-          <span className="text-3xl sm:text-4xl mb-4 block">🎁</span>
-          <h3 className="text-2xl sm:text-3xl font-black text-white mb-4 uppercase tracking-tight">
-            Ready to Try RedStream™ IPTV?
-          </h3>
-          <p className="text-gray-400 text-base max-w-xl mx-auto mb-8 font-light">
-            Don't take our word for it. Request a <strong>Free 24h Premium Trial</strong> right now and experience zero lag, crystal-clear 4K, and 20,000+ live premium global channels.
-          </p>
-          <a
-            href="https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20blog%20post%20and%20would%20like%20to%20get%20a%20free%20trial."
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 bg-[#FF1E27] hover:bg-[#e0141d] text-white px-8 py-4 rounded-xl font-bold transition-all shadow-lg shadow-[#FF1E27]/25 hover:shadow-xl hover:shadow-[#FF1E27]/40 uppercase tracking-wide cursor-pointer text-sm"
+        {/* Featured Spotlight Article (Apple TV+ Hero Card) */}
+        {featuredPost && (
+          <Link
+            to={`/${lang}/blog/${featuredPost.slug}`}
+            className="group grid grid-cols-1 lg:grid-cols-12 gap-0 rounded-3xl overflow-hidden bg-[#0e0e13] border border-white/[0.08] hover:border-[#FF1E27]/50 transition-all duration-300 mb-10 shadow-2xl"
           >
-            Claim Free Trial on WhatsApp
-          </a>
-        </div>
+            <div className="lg:col-span-7 aspect-video bg-[#09090d] overflow-hidden relative">
+              <img
+                src={resolvePostCover(featuredPost)}
+                alt={featuredPost.title}
+                onError={e => {
+                  (e.currentTarget as HTMLImageElement).src = '/redstream_blog_cover.svg';
+                }}
+                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+              />
+            </div>
 
+            <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 mb-4">
+                  <span className="px-3 py-1 rounded-full bg-[#FF1E27] text-white text-[10px] font-extrabold uppercase tracking-widest">
+                    Featured Guide
+                  </span>
+                  {featuredPost.tags?.slice(0, 2).map(tag => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-semibold text-zinc-300"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight group-hover:text-[#FF4D54] transition-colors mb-4">
+                  {featuredPost.title}
+                </h2>
+
+                <p className="text-sm sm:text-base text-zinc-400 leading-relaxed line-clamp-3">
+                  {featuredPost.description}
+                </p>
+              </div>
+
+              <div className="pt-6 mt-6 border-t border-white/[0.08] flex items-center justify-between text-xs text-zinc-400">
+                <div className="flex items-center gap-4">
+                  <span className="flex items-center gap-1.5">
+                    <Calendar size={13} className="text-[#FF1E27]" />
+                    {featuredPost.date}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Clock size={13} className="text-[#FF1E27]" />
+                    {featuredPost.readingTime} {t.minutesRead}
+                  </span>
+                </div>
+
+                <span className="inline-flex items-center gap-1 font-bold text-white group-hover:text-[#FF4D54] transition-colors">
+                  <span>{t.readMore}</span>
+                  <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+                </span>
+              </div>
+            </div>
+          </Link>
+        )}
+
+        {/* Editorial Grid Arts (16:9 Cards) */}
+        {gridPosts.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
+            {gridPosts.map(post => (
+              <Link
+                key={`${post.lang}-${post.slug}`}
+                to={`/${lang}/blog/${post.slug}`}
+                className="group rounded-2xl overflow-hidden bg-[#0e0e13] border border-white/[0.08] hover:border-[#FF1E27]/50 transition-all duration-300 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="aspect-video bg-[#09090d] overflow-hidden relative border-b border-white/[0.06]">
+                    <img
+                      src={resolvePostCover(post)}
+                      alt={post.title}
+                      loading="lazy"
+                      onError={e => {
+                        (e.currentTarget as HTMLImageElement).src = '/redstream_blog_cover.svg';
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    {post.tags && post.tags[0] && (
+                      <span className="absolute top-3 start-3 px-2.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-white/10 text-[10px] font-bold uppercase tracking-wider text-white">
+                        {post.tags[0]}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="p-5">
+                    <h2 className="text-lg font-extrabold text-white leading-snug group-hover:text-[#FF4D54] transition-colors line-clamp-2 mb-2.5">
+                      {post.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed line-clamp-2">
+                      {post.description}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="px-5 py-3.5 border-t border-white/[0.06] flex items-center justify-between text-xs text-zinc-400">
+                  <span className="truncate max-w-[150px] text-zinc-300 font-medium">{post.author}</span>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="flex items-center gap-1 tabular-nums">
+                      <Clock size={12} className="text-[#FF1E27]" />
+                      {post.readingTime} {t.minutesRead}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {/* Unified Conversion Banner */}
+        <div className="rounded-3xl bg-gradient-to-r from-[#14090c] via-[#101015] to-[#0e0e13] border border-[#FF1E27]/25 p-8 sm:p-12 text-center relative overflow-hidden">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#FF4D54] mb-3">
+            <Sparkles className="w-4 h-4" />
+            <span>Ready to Stream in 4K</span>
+          </div>
+          <h3 className="text-2xl sm:text-3xl font-black text-white mb-3 tracking-tight">
+            Test RedStream Anti-Freeze 9.0 Today
+          </h3>
+          <p className="text-zinc-400 text-sm sm:text-base max-w-xl mx-auto mb-7">
+            Unlock 20,000+ live channels and 60,000+ movies &amp; series on Smart TV, Firestick, or Apple TV with instant WhatsApp setup.
+          </p>
+          <button
+            type="button"
+            onClick={() => openCheckout({ planId: 'trial', contextNote: 'Blog Hub CTA' })}
+            className="inline-flex items-center gap-2 bg-[#FF1E27] hover:bg-[#e0151e] active:scale-[0.98] text-white px-7 py-3.5 rounded-xl font-bold text-sm transition-all shadow-[0_8px_24px_rgba(255,30,39,0.3)] cursor-pointer"
+          >
+            <span>Start 24h Trial or View Plans</span>
+            <ArrowRight size={15} />
+          </button>
+        </div>
       </div>
     </div>
   );

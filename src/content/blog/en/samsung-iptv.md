@@ -4,7 +4,7 @@ date: "2026-07-05"
 author: "RedStream Expert"
 tags: ["Samsung", "Smart TV", "Setup", "IPTV"]
 description: "Learn how to easily set up IPTV on your Samsung Smart TV running Tizen OS. Get zero-buffering 4K streams with our simple step-by-step guide."
-cover_image: "/samsung_streaming_guide.svg"
+cover_image: "/samsung_iptv_guide.svg"
 ---
 
 # How to Set Up IPTV on Samsung Smart TV (Complete 2026 Guide)

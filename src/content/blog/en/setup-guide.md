@@ -4,7 +4,7 @@ date: "2026-07-01"
 author: "RedStream Technical Team"
 tags: ["Setup Guide", "IPTV", "Smart TV", "Firestick"]
 description: "Step-by-step instructions to set up your RedStream IPTV subscription on Samsung, LG, Firestick, Android, and iOS devices with zero buffering."
-cover_image: "/ultimate_streaming_setup_guide.svg"
+cover_image: "/ultimate_iptv_setup_guide.svg"
 ---
 
 # The Ultimate IPTV Setup Guide for All Devices
