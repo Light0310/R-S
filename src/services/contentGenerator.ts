@@ -1,7 +1,12 @@
 import { generateSvgThumbnail } from './imageGenerator';
 import { GoogleGenAI, Type } from '@google/genai';
-import { pool } from '../controllers/seoController';
 import { saveBlogPost, getAllBlogPosts, BlogPostItem } from './blogStorage';
+import {
+  getNextQueueQuery,
+  getSnippetsForQueryId,
+  markSeoQueryStatus,
+  researchSeoQuery,
+} from './seoQueue';
 import { Language } from '../types';
 
 export const SUPPORTED_LANGUAGES: readonly Language[] = ['en', 'fr', 'ar', 'es', 'de', 'nl', 'ru'] as const;
@@ -12,6 +17,39 @@ export function normalizeLanguage(lang?: string): Language {
   }
   return 'en';
 }
+
+const FUNNEL_LINKS_BY_LANG: Record<Language, Array<{ label: string; path: string }>> = {
+  en: [
+    { label: 'Live Sports Matches Hub 4K', path: '/matches' },
+    { label: 'Champions League 4K Streaming Guide', path: '/matches/champions-league-live-streaming-4k' },
+    { label: 'RedStream UK 4K Portal', path: '/iptv-uk' },
+  ],
+  fr: [
+    { label: 'Portail IPTV France 4K', path: '/iptv-france' },
+    { label: 'Portail Belgique & Suisse 4K', path: '/iptv-belgique' },
+    { label: 'Ligue des Champions & Matchs 4K en direct', path: '/matches/champions-league-live-streaming-4k' },
+  ],
+  ar: [
+    { label: 'جدول المباريات المباشرة 4K', path: '/matches' },
+    { label: 'بث الكلاسيكو وبطولات أوروبا', path: '/matches/el-clasico-real-madrid-vs-barcelona' },
+  ],
+  es: [
+    { label: 'Portal IPTV España 4K', path: '/iptv-espana' },
+    { label: 'El Clásico y Fútbol en Directo 4K', path: '/matches/el-clasico-real-madrid-vs-barcelona' },
+  ],
+  de: [
+    { label: 'IPTV Deutschland 4K Portal', path: '/iptv-germany' },
+    { label: 'Champions League 4K Live Hub', path: '/matches/champions-league-live-streaming-4k' },
+  ],
+  nl: [
+    { label: 'Nederland 4K Streaming Portal', path: '/iptv-netherlands' },
+    { label: 'Live Sport & Voetbal 4K Hub', path: '/matches' },
+  ],
+  ru: [
+    { label: 'Прямые спортивные трансляции 4K', path: '/matches' },
+    { label: 'Лига Чемпионов 4K Live', path: '/matches/champions-league-live-streaming-4k' },
+  ],
+};
 
 const LANGUAGE_LABELS: Record<
   Language,
@@ -133,6 +171,7 @@ interface Snippet {
   url: string;
   title: string | null;
   snippet: string | null;
+  related_questions?: string[];
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
@@ -242,6 +281,19 @@ export async function generateArticle(
               recentArticles.map(a => `- "${a.title}" -> /${targetLang}/blog/${a.slug}`).join('\n')
             : '';
 
+        const funnelLinksContext = (FUNNEL_LINKS_BY_LANG[targetLang] || FUNNEL_LINKS_BY_LANG.en)
+          .map(l => `- "${l.label}" -> ${l.path}`)
+          .join('\n');
+
+        const paaList = Array.from(
+          new Set(snippets.flatMap(s => (Array.isArray(s.related_questions) ? s.related_questions : [])))
+        ).slice(0, 5);
+        const paaContext =
+          paaList.length > 0
+            ? `\nGoogle "People Also Ask" Questions (answer 3-4 of these directly in the FAQ section):\n` +
+              paaList.map(q => `- ${q}`).join('\n')
+            : '';
+
         const prompt = `
 You are a Senior Streaming & Network Engineer writing practical editorial guides for RedStream.
 Write a unique, concrete, genuinely helpful article targeting the topic: "${queryString}".
@@ -255,7 +307,9 @@ ${archetype.instruction}
 Strict Guidelines:
 1. Voice & Clarity: Write like a real engineer speaking natively in ${langMeta.name} to a reader. Ban generic filler openings and ban robotic transitions.
 2. Uniqueness & Depth: Write 850-1200 words with concrete settings, real device model behavior (Firestick 4K Max, Samsung Tizen, LG webOS, Apple TV 4K), Markdown tables or checklists, and a concise 3-4 item FAQ section at the end.
-3. Internal Links:${recentArticlesContext || ' None'}
+3. Internal Links (include 1-2 blog links + 1 hub/regional page naturally inside the article body):${recentArticlesContext || '\nNone'}
+Hub & Regional Landing Pages:
+${funnelLinksContext}${paaContext}
 4. Call to Action: End with a natural section in ${langMeta.name} recommending a 24-Hour Test Pass with RedStream via WhatsApp: https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20guide%20and%20want%20a%20free%20trial.
 5. Compliance: Keep language focused on high-speed 4K streaming infrastructure, private CDN servers, and compatible media players.
 
@@ -472,76 +526,42 @@ Return ONLY the cleaned topic string.`;
 
 export async function executeAutoContentGeneration(
   customQuery?: string,
-  lang: Language = 'en'
+  lang: Language = 'en',
+  status: 'published' | 'draft' = 'published',
+  explicitQueryId?: string
 ): Promise<{
   success: boolean;
   message: string;
   post?: BlogPostItem;
 }> {
   try {
-    const targetLang = normalizeLanguage(lang);
+    let targetLang = normalizeLanguage(lang);
     let targetQuery = customQuery?.trim();
     let snippets: Snippet[] = [];
-    let queryId: number | null = null;
+    let activeQueryId: string | undefined = explicitQueryId?.trim() || undefined;
 
-    const existingPosts = await getAllBlogPosts(targetLang);
-    const existingSlugs = new Set(existingPosts.map(p => p.slug));
-    const existingTitles = existingPosts.map(p => p.title);
-
-    if (!targetQuery && targetLang === 'en' && process.env.SQL_HOST) {
-      try {
-        const client = await pool.connect();
-        try {
-          const completedRes = await client.query(`
-            SELECT sq.id, sq.query_string
-            FROM search_queries sq
-            WHERE sq.status = 'completed'
-            ORDER BY sq.id ASC
-          `);
-
-          for (const row of completedRes.rows) {
-            const slug = toCleanSlug(row.query_string);
-            if (!existingSlugs.has(slug)) {
-              targetQuery = row.query_string;
-              queryId = row.id;
-              break;
-            }
-          }
-
-          if (!targetQuery) {
-            const pendingRes = await client.query(`
-              SELECT sq.id, sq.query_string
-              FROM search_queries sq
-              WHERE sq.status = 'pending'
-              ORDER BY sq.id ASC
-              LIMIT 1
-            `);
-            if (pendingRes.rows.length > 0) {
-              targetQuery = pendingRes.rows[0].query_string;
-              queryId = pendingRes.rows[0].id;
-              await client.query(`UPDATE search_queries SET status = 'completed' WHERE id = $1`, [queryId]);
-            }
-          }
-
-          if (queryId) {
-            try {
-              const snipsRes = await client.query(
-                `SELECT url, title, snippet FROM link_targets WHERE source_query_id = $1`,
-                [queryId]
-              );
-              snippets = snipsRes.rows;
-            } catch {
-              // link_targets table may not exist in Firestore-first environments
-            }
-          }
-        } finally {
-          client.release();
+    if (activeQueryId) {
+      snippets = await getSnippetsForQueryId(activeQueryId);
+      if (snippets.length === 0 && process.env.SERPAPI_KEY) {
+        await researchSeoQuery(activeQueryId);
+        snippets = await getSnippetsForQueryId(activeQueryId);
+      }
+    } else if (!targetQuery) {
+      const queueItem = await getNextQueueQuery(targetLang);
+      if (queueItem) {
+        targetQuery = queueItem.query_string;
+        targetLang = normalizeLanguage(queueItem.lang);
+        activeQueryId = queueItem.id;
+        if (queueItem.status === 'pending' && process.env.SERPAPI_KEY) {
+          await researchSeoQuery(queueItem.id);
         }
-      } catch (dbErr: unknown) {
-        const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
-        console.warn('[Content Generator] Postgres query lookup skipped:', msg);
+        snippets = await getSnippetsForQueryId(queueItem.id);
       }
     }
+
+    const existingPosts = await getAllBlogPosts(targetLang, true);
+    const existingSlugs = new Set(existingPosts.map(p => p.slug));
+    const existingTitles = existingPosts.map(p => p.title);
 
     if (!targetQuery) {
       targetQuery = await generateUniqueSeoTopic(existingTitles, targetLang);
@@ -551,7 +571,10 @@ export async function executeAutoContentGeneration(
       targetQuery = await sanitizeQuery(targetQuery, targetLang);
     }
 
-    const recentArticles = existingPosts.slice(0, 4).map(p => ({ title: p.title, slug: p.slug }));
+    const recentArticles = existingPosts
+      .filter(p => p.status !== 'draft')
+      .slice(0, 4)
+      .map(p => ({ title: p.title, slug: p.slug }));
     const generated = await generateArticle(targetQuery, snippets, recentArticles, targetLang);
 
     if (generated.usedFallback && process.env.ALLOW_FALLBACK_BLOG !== 'true') {
@@ -578,13 +601,18 @@ export async function executeAutoContentGeneration(
       description: generated.description,
       tags: generated.tags,
       author: 'RedStream Engineering Team',
-      status: 'published',
+      status,
       cover_image: generated.cover_image,
     });
 
+    if (activeQueryId) {
+      await markSeoQueryStatus(activeQueryId, 'completed');
+    }
+
+    const modeLabel = status === 'draft' ? 'saved as DRAFT' : 'published LIVE';
     return {
       success: true,
-      message: `Successfully generated and published [${targetLang.toUpperCase()}] article: "${savedPost.title}" (/${targetLang}/blog/${savedPost.slug})`,
+      message: `Successfully generated and ${modeLabel} [${targetLang.toUpperCase()}]: "${savedPost.title}" (/${targetLang}/blog/${savedPost.slug})`,
       post: savedPost,
     };
   } catch (error: unknown) {

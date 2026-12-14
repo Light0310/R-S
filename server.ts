@@ -328,14 +328,22 @@ Sitemap: ${baseUrl}/sitemap.xml
         .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${canonicalUrl}" />`)
         .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${canonicalUrl}" />`);
 
+      const langRouteMatch = normalizedPath.match(/^\/(en|fr|ar|es|de|nl|ru)(\/|$)/);
+      const pageLang = langRouteMatch ? langRouteMatch[1] : 'en';
+      const pageDir = pageLang === 'ar' ? 'rtl' : 'ltr';
+      modifiedHtml = modifiedHtml.replace(
+        /<html([^>]*)>/i,
+        `<html lang="${pageLang}" dir="${pageDir}">`
+      );
+
       // Server-side meta & schema injection for Blog Posts (Markdown + Firestore)
       const blogMatch = normalizedPath.match(/^\/([a-z]{2})\/blog\/([^\/]+)$/);
       if (blogMatch) {
         const lang = blogMatch[1];
         const slug = blogMatch[2];
         try {
-          const post = await getBlogPostBySlug(slug, lang);
-          if (post) {
+          const post = await getBlogPostBySlug(slug, lang, false);
+          if (post && post.status !== 'draft') {
             const safeTitle = escapeHtmlAttr(post.title);
             const safeDesc = escapeHtmlAttr(post.description || post.title);
             const blogImage = post.cover_image;

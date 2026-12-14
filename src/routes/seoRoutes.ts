@@ -3,9 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { Router, Request, Response, NextFunction } from 'express';
-import { executeSearchIntegration, getStoredSeoResults, pool } from '../controllers/seoController';
+import { executeSearchIntegration, getStoredSeoResults } from '../controllers/seoController';
 import { executeAutoContentGeneration, normalizeLanguage } from '../services/contentGenerator';
 import { getAllBlogPosts, getBlogPostBySlug, updateBlogPost, deleteBlogPost } from '../services/blogStorage';
+import { addSeoQuery, deleteSeoQuery } from '../services/seoQueue';
+import { runScheduledSeoPipeline } from '../utils/cronScheduler';
 
 const router = Router();
 
@@ -62,7 +64,9 @@ router.post('/generate-content', adminAuthMiddleware, async (req: Request, res: 
     const customQuery = req.body?.query || req.body?.topic || req.body?.searchQuery;
     const rawLang = typeof req.body?.lang === 'string' ? req.body.lang : undefined;
     const targetLang = normalizeLanguage(rawLang);
-    const result = await executeAutoContentGeneration(customQuery, targetLang);
+    const targetStatus: 'published' | 'draft' = req.body?.status === 'draft' ? 'draft' : 'published';
+    const queryId = typeof req.body?.queryId === 'string' ? req.body.queryId : undefined;
+    const result = await executeAutoContentGeneration(customQuery, targetLang, targetStatus, queryId);
     if (!result.success) {
       res.status(400).json(result);
       return;
@@ -71,6 +75,18 @@ router.post('/generate-content', adminAuthMiddleware, async (req: Request, res: 
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('[SEO Routes] Error in generate-content endpoint:', msg);
+    res.status(500).json({ success: false, message: msg });
+  }
+});
+
+// POST /cron-tick - Protected endpoint to trigger scheduled pipeline cleanly on demand
+router.post('/cron-tick', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const force = Boolean(req.body?.force);
+    const result = await runScheduledSeoPipeline(force);
+    res.json({ success: true, ...result });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
     res.status(500).json({ success: false, message: msg });
   }
 });
@@ -92,9 +108,9 @@ router.post('/generate-image', adminAuthMiddleware, async (req: Request, res: Re
   }
 });
 
-// POST /add-query - Protected endpoint to manually add a search query to the queue
+// POST /add-query - Protected endpoint to add a keyword to the Firestore SEO queue
 router.post('/add-query', adminAuthMiddleware, async (req: Request, res: Response) => {
-  const { searchQuery } = req.body;
+  const { searchQuery, lang } = req.body || {};
 
   if (!searchQuery || typeof searchQuery !== 'string' || !searchQuery.trim()) {
     res.status(400).json({ success: false, message: 'Invalid or missing searchQuery' });
@@ -102,39 +118,50 @@ router.post('/add-query', adminAuthMiddleware, async (req: Request, res: Respons
   }
 
   try {
-    if (process.env.SQL_HOST) {
-      const insertRes = await pool.query(
-        `INSERT INTO search_queries (query_string, status) VALUES ($1, 'pending') RETURNING *`,
-        [searchQuery.trim()]
-      );
-
-      res.json({ success: true, message: 'Query added successfully', query: insertRes.rows[0] });
+    const targetLang = normalizeLanguage(typeof lang === 'string' ? lang : undefined);
+    const added = await addSeoQuery(searchQuery, targetLang);
+    if (!added.created) {
+      res.status(409).json({ success: false, message: added.message });
       return;
     }
-
-    res.json({
-      success: true,
-      message: 'Query noted (Postgres SQL_HOST not active; AI generator can still run directly from topic)',
-      query: { id: Date.now(), query_string: searchQuery.trim(), status: 'pending', created_at: new Date().toISOString() },
-    });
+    res.json({ success: true, message: added.message, query: added.query });
   } catch (error: unknown) {
-    const errObj = error as { message?: string; code?: string };
-    console.error('[SEO Routes] Error adding query:', errObj.message);
-    if (errObj.code === '23505') {
-      res.status(409).json({ success: false, message: 'Query already exists in queue' });
-      return;
-    }
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('[SEO Routes] Error adding query:', msg);
     res.status(500).json({ success: false, message: 'Failed to add query' });
   }
 });
 
-// GET /blog-posts - Public endpoint to retrieve blog posts (optional ?lang=en|all)
+// DELETE /queries/:id - Protected endpoint to remove a keyword from the queue
+router.delete('/queries/:id', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    await deleteSeoQuery(req.params.id);
+    res.json({ success: true, message: 'Keyword removed from queue' });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ success: false, message: msg });
+  }
+});
+
+// GET /admin/posts - Protected endpoint returning both published & draft posts across languages
+router.get('/admin/posts', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const langParam = typeof req.query.lang === 'string' ? req.query.lang : 'all';
+    const posts = await getAllBlogPosts(langParam, true);
+    res.json({ success: true, posts });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error('[SEO Routes] Error fetching admin posts:', msg);
+    res.status(500).json({ success: false, message: 'Failed to fetch admin blog posts', posts: [] });
+  }
+});
+
+// GET /blog-posts - Public endpoint to retrieve published blog posts (optional ?lang=en|all)
 router.get('/blog-posts', async (req: Request, res: Response) => {
   try {
     const langParam = typeof req.query.lang === 'string' ? req.query.lang : 'en';
-    const posts = await getAllBlogPosts(langParam);
-    const publishedPosts = posts.filter(p => p.status !== 'draft');
-    res.json({ success: true, posts: publishedPosts });
+    const posts = await getAllBlogPosts(langParam, false);
+    res.json({ success: true, posts });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('[SEO Routes] Error fetching blog posts:', msg);
@@ -142,13 +169,13 @@ router.get('/blog-posts', async (req: Request, res: Response) => {
   }
 });
 
-// GET /blog-posts/:slug - Public endpoint to retrieve a single blog post by slug (optional ?lang=en)
+// GET /blog-posts/:slug - Public endpoint to retrieve a single published blog post
 router.get('/blog-posts/:slug', async (req: Request, res: Response) => {
   const { slug } = req.params;
   const langParam = typeof req.query.lang === 'string' ? req.query.lang : undefined;
   try {
-    const post = await getBlogPostBySlug(slug, langParam);
-    if (!post) {
+    const post = await getBlogPostBySlug(slug, langParam, false);
+    if (!post || post.status === 'draft') {
       res.status(404).json({ success: false, message: 'Blog post not found' });
       return;
     }

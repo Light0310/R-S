@@ -30,19 +30,24 @@ import {
 } from 'lucide-react';
 
 interface LinkTarget {
-  id: number;
+  id: string | number;
   url: string;
   title: string | null;
   snippet: string | null;
   created_at: string;
   source_query: string | null;
+  lang?: Language;
+  related_questions?: string[];
 }
 
 interface SearchQuery {
-  id: number;
+  id: string | number;
   query_string: string;
+  lang?: Language;
+  pillar?: string;
   status: string;
   created_at: string;
+  last_error?: string;
 }
 
 export default function SecretSeoAdmin() {
@@ -59,6 +64,7 @@ export default function SecretSeoAdmin() {
   const [message, setMessage] = useState('');
   const [lastGeneratedSlug, setLastGeneratedSlug] = useState<string | null>(null);
   const [lastGeneratedLang, setLastGeneratedLang] = useState<Language>('en');
+  const [lastGeneratedStatus, setLastGeneratedStatus] = useState<'published' | 'draft'>('published');
 
   // Data Loading States
   const [dataLoading, setDataLoading] = useState(false);
@@ -68,19 +74,22 @@ export default function SecretSeoAdmin() {
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
   const [generationLoading, setGenerationLoading] = useState(false);
 
-  // Custom AI Topic & Language Controls
+  // Custom AI Topic, Language & Status Controls
   const [customTopic, setCustomTopic] = useState('');
   const [selectedLang, setSelectedLang] = useState<Language>('en');
+  const [selectedStatus, setSelectedStatus] = useState<'published' | 'draft'>('published');
 
   // Add Query State
   const [newQuery, setNewQuery] = useState('');
+  const [newQueryLang, setNewQueryLang] = useState<Language>('en');
   const [addQueryLoading, setAddQueryLoading] = useState(false);
 
   // Tab control
-  const [activeTab, setActiveTab] = useState<'articles' | 'generator' | 'queries' | 'links'>('articles');
+  const [activeTab, setActiveTab] = useState<'articles' | 'queries' | 'links'>('articles');
   const [queryFilter, setQueryFilter] = useState<string>('all');
   const [blogSearch, setBlogSearch] = useState('');
   const [blogLangFilter, setBlogLangFilter] = useState<'all' | Language>('all');
+  const [blogStatusFilter, setBlogStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   // Edit/Delete Article States
   const [editingPost, setEditingPost] = useState<any>(null);
@@ -225,7 +234,8 @@ export default function SecretSeoAdmin() {
     setDataError('');
     try {
       // 1. Fetch queries & link targets
-      const resultsResponse = await fetch(apiUrl('/api/seo/results'), { credentials: 'include',
+      const resultsResponse = await fetch(apiUrl('/api/seo/results'), {
+        credentials: 'include',
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -233,17 +243,28 @@ export default function SecretSeoAdmin() {
         },
       });
 
+      if (resultsResponse.status === 403 || resultsResponse.status === 503) {
+        const errBody = await resultsResponse.json().catch(() => ({}));
+        localStorage.removeItem('redstream_admin_token');
+        setIsTokenSaved(false);
+        setStatus('error');
+        setMessage(errBody.message || 'Invalid or expired Admin Secret Token. Please sign in again.');
+        return;
+      }
+
       if (resultsResponse.ok) {
         const data = await resultsResponse.json();
         setLinks(data.links || []);
         setQueries(data.queries || []);
       }
 
-      // 2. Fetch all blog posts across all languages (disk files + JSON + DB)
-      const blogResponse = await fetch(apiUrl('/api/seo/blog-posts?lang=all'), { credentials: 'include',
+      // 2. Fetch all published + draft blog posts across all languages
+      const blogResponse = await fetch(apiUrl('/api/seo/admin/posts?lang=all'), {
+        credentials: 'include',
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
+          'x-admin-token': tokenToUse,
         },
       });
 
@@ -260,15 +281,21 @@ export default function SecretSeoAdmin() {
   };
 
   // Automated Content Generator click handler
-  const handleGenerateContent = async (overrideTopic?: string) => {
+  const handleGenerateContent = async (
+    overrideTopic?: string,
+    overrideLang?: Language,
+    overrideQueryId?: string | number
+  ) => {
     const topicToUse = overrideTopic || customTopic;
+    const langToUse = overrideLang || selectedLang;
     setGenerationLoading(true);
     setStatus('idle');
     setMessage('');
     setLastGeneratedSlug(null);
 
     try {
-      const response = await fetch(apiUrl('/api/seo/generate-content'), { credentials: 'include',
+      const response = await fetch(apiUrl('/api/seo/generate-content'), {
+        credentials: 'include',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -277,7 +304,9 @@ export default function SecretSeoAdmin() {
         body: JSON.stringify({
           topic: topicToUse?.trim() || undefined,
           query: topicToUse?.trim() || undefined,
-          lang: selectedLang,
+          lang: langToUse,
+          status: selectedStatus,
+          queryId: overrideQueryId ? String(overrideQueryId) : undefined,
         }),
       });
 
@@ -288,10 +317,11 @@ export default function SecretSeoAdmin() {
       }
 
       setStatus('success');
-      setMessage(data.message || 'AI Blog article generated and published successfully!');
+      setMessage(data.message || 'AI Blog article generated successfully!');
       if (data.post?.slug) {
         setLastGeneratedSlug(data.post.slug);
-        setLastGeneratedLang((data.post.lang as Language) || selectedLang);
+        setLastGeneratedLang((data.post.lang as Language) || langToUse);
+        setLastGeneratedStatus(data.post.status === 'draft' ? 'draft' : 'published');
       }
       setCustomTopic('');
       setActiveTab('articles');
@@ -341,6 +371,43 @@ export default function SecretSeoAdmin() {
     }
   };
 
+  // 1-click Publish / Move to Draft toggle
+  const handleTogglePublish = async (post: any) => {
+    const nextStatus: 'published' | 'draft' = post.status === 'draft' ? 'published' : 'draft';
+    setActionError('');
+    try {
+      const response = await fetch(apiUrl(`/api/seo/blog-posts/${post.id || post.slug}`), {
+        credentials: 'include',
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken,
+        },
+        body: JSON.stringify({
+          title: post.title,
+          slug: post.slug,
+          lang: post.lang || 'en',
+          content: post.content,
+          description: post.description || '',
+          tags: Array.isArray(post.tags) ? post.tags : ['iptv'],
+          status: nextStatus,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Failed to update status');
+      setStatus('success');
+      setMessage(
+        nextStatus === 'published'
+          ? `Published "${post.title}" live!`
+          : `Moved "${post.title}" back to Draft.`
+      );
+      fetchSeoData();
+    } catch (err: any) {
+      setStatus('error');
+      setMessage(err.message || 'Failed to toggle publish status.');
+    }
+  };
+
   // Delete an article
   const handleDeletePost = async (idOrSlug: string | number) => {
     if (!window.confirm('Are you sure you want to permanently delete this blog post from disk and database?')) return;
@@ -367,18 +434,20 @@ export default function SecretSeoAdmin() {
   };
 
   // Run SEO SerpApi search
-  const handleRunSearch = async () => {
+  const handleRunSearch = async (queryId?: string | number) => {
     setLoading(true);
     setStatus('idle');
     setMessage('');
 
     try {
-      const response = await fetch(apiUrl('/api/seo/run-search'), { credentials: 'include',
+      const response = await fetch(apiUrl('/api/seo/run-search'), {
+        credentials: 'include',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-token': adminToken,
         },
+        body: JSON.stringify({ queryId: queryId ? String(queryId) : undefined }),
       });
 
       const data = await response.json();
@@ -389,7 +458,8 @@ export default function SecretSeoAdmin() {
 
       setStatus('success');
       setMessage(
-        `Search executed successfully. Query: "${data.query || ''}". Parsed: ${data.resultsParsed || 0}, Inserted: ${data.newUrlsInserted || 0}.`
+        data.message ||
+          `Search executed for "${data.query || ''}" (${data.resultsParsed || 0} competitors extracted).`
       );
       fetchSeoData();
     } catch (error: any) {
@@ -397,6 +467,24 @@ export default function SecretSeoAdmin() {
       setMessage(error.message || 'An error occurred while executing the search.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Delete keyword from queue
+  const handleDeleteQuery = async (queryId: string | number) => {
+    try {
+      const response = await fetch(apiUrl(`/api/seo/queries/${encodeURIComponent(String(queryId))}`), {
+        credentials: 'include',
+        method: 'DELETE',
+        headers: {
+          'x-admin-token': adminToken,
+        },
+      });
+      if (response.ok) {
+        setQueries(prev => prev.filter(q => String(q.id) !== String(queryId)));
+      }
+    } catch (err) {
+      console.error('[Admin] Delete query error:', err);
     }
   };
 
@@ -410,13 +498,14 @@ export default function SecretSeoAdmin() {
     setMessage('');
 
     try {
-      const response = await fetch(apiUrl('/api/seo/add-query'), { credentials: 'include',
+      const response = await fetch(apiUrl('/api/seo/add-query'), {
+        credentials: 'include',
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-token': adminToken,
         },
-        body: JSON.stringify({ searchQuery: newQuery }),
+        body: JSON.stringify({ searchQuery: newQuery, lang: newQueryLang }),
       });
 
       const data = await response.json();
@@ -426,7 +515,7 @@ export default function SecretSeoAdmin() {
       }
 
       setStatus('success');
-      setMessage('Query added to queue successfully!');
+      setMessage(data.message || 'Query added to queue successfully!');
       setNewQuery('');
       fetchSeoData();
     } catch (error: any) {
@@ -471,12 +560,11 @@ export default function SecretSeoAdmin() {
 
   // Quick stats calculation
   const stats = React.useMemo(() => {
-    const totalQueries = queries.length;
-    const completedQueries = queries.filter(q => q.status === 'completed').length;
-    const pendingQueries = queries.filter(q => q.status === 'pending').length;
+    const publishedArticles = blogPosts.filter(p => p.status !== 'draft').length;
+    const draftArticles = blogPosts.filter(p => p.status === 'draft').length;
+    const pendingQueries = queries.filter(q => q.status === 'pending' || q.status === 'researched').length;
     const totalLinks = links.length;
-    const totalArticles = blogPosts.length;
-    return { totalQueries, completedQueries, pendingQueries, totalLinks, totalArticles };
+    return { publishedArticles, draftArticles, pendingQueries, totalLinks, totalArticles: blogPosts.length };
   }, [queries, links, blogPosts]);
 
   // Filtered queries based on status selector
@@ -490,7 +578,9 @@ export default function SecretSeoAdmin() {
     const s = blogSearch.trim().toLowerCase();
     return blogPosts.filter(p => {
       const postLang = (p.lang || 'en') as Language;
+      const postStatus = p.status === 'draft' ? 'draft' : 'published';
       if (blogLangFilter !== 'all' && postLang !== blogLangFilter) return false;
+      if (blogStatusFilter !== 'all' && postStatus !== blogStatusFilter) return false;
       if (!s) return true;
       return (
         (p.title || '').toLowerCase().includes(s) ||
@@ -499,7 +589,7 @@ export default function SecretSeoAdmin() {
         postLang.includes(s)
       );
     });
-  }, [blogPosts, blogSearch, blogLangFilter]);
+  }, [blogPosts, blogSearch, blogLangFilter, blogStatusFilter]);
 
   return (
     <div className="min-h-screen bg-[#070707] text-white font-sans selection:bg-[#FF1E27] selection:text-white">
@@ -615,45 +705,63 @@ export default function SecretSeoAdmin() {
             
             {/* Quick Stats Banner */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => { setActiveTab('articles'); setBlogStatusFilter('published'); }}
+                className="text-left bg-[#0f0f0f] hover:border-[#FF1E27]/40 border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4 transition-colors cursor-pointer"
+              >
                 <div className="w-10 h-10 rounded-xl bg-[#FF1E27]/10 flex items-center justify-center border border-[#FF1E27]/20 text-[#FF1E27]">
                   <FileText size={18} />
                 </div>
                 <div>
-                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Live Articles</div>
-                  <div className="text-2xl font-black text-white">{stats.totalArticles}</div>
+                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Published Live</div>
+                  <div className="text-2xl font-black text-white tabular-nums">{stats.publishedArticles}</div>
                 </div>
-              </div>
+              </button>
 
-              <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20 text-blue-400">
-                  <Database size={18} />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Link Targets</div>
-                  <div className="text-2xl font-black text-white">{stats.totalLinks}</div>
-                </div>
-              </div>
-
-              <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4">
-                <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center border border-green-500/20 text-green-400">
-                  <CheckCircle size={18} />
-                </div>
-                <div>
-                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Completed Searches</div>
-                  <div className="text-2xl font-black text-white">{stats.completedQueries}</div>
-                </div>
-              </div>
-
-              <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => { setActiveTab('articles'); setBlogStatusFilter(stats.draftArticles > 0 ? 'draft' : 'all'); }}
+                className={`text-left bg-[#0f0f0f] border rounded-2xl p-4 sm:p-5 flex items-center gap-4 transition-colors cursor-pointer ${
+                  stats.draftArticles > 0 ? 'border-yellow-500/30 hover:border-yellow-400/50' : 'border-white/5 hover:border-white/15'
+                }`}
+              >
                 <div className="w-10 h-10 rounded-xl bg-yellow-500/10 flex items-center justify-center border border-yellow-500/20 text-yellow-400">
                   <Clock size={18} />
                 </div>
                 <div>
-                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Pending Keywords</div>
-                  <div className="text-2xl font-black text-white">{stats.pendingQueries}</div>
+                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Drafts To Review</div>
+                  <div className="text-2xl font-black text-white tabular-nums">{stats.draftArticles}</div>
                 </div>
-              </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('queries')}
+                className="text-left bg-[#0f0f0f] hover:border-green-500/30 border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4 transition-colors cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-green-500/10 flex items-center justify-center border border-green-500/20 text-green-400">
+                  <Search size={18} />
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">Queued Keywords</div>
+                  <div className="text-2xl font-black text-white tabular-nums">{stats.pendingQueries}</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('links')}
+                className="text-left bg-[#0f0f0f] hover:border-blue-500/30 border border-white/5 rounded-2xl p-4 sm:p-5 flex items-center gap-4 transition-colors cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20 text-blue-400">
+                  <Database size={18} />
+                </div>
+                <div>
+                  <div className="text-xs text-gray-500 font-bold uppercase tracking-wider">SERP Insights</div>
+                  <div className="text-2xl font-black text-white tabular-nums">{stats.totalLinks}</div>
+                </div>
+              </button>
             </div>
 
             {/* AI Generator Hero Box */}
@@ -694,24 +802,41 @@ export default function SecretSeoAdmin() {
                   <label className="text-xs font-bold text-gray-300 uppercase tracking-wider block">
                     Generate Article on Any Custom Keyword / Topic:
                   </label>
-                  <div className="flex items-center gap-2">
-                    <label htmlFor="admin-target-lang" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
-                      <Globe size={12} className="text-[#FF1E27]" />
-                      Language:
-                    </label>
-                    <select
-                      id="admin-target-lang"
-                      value={selectedLang}
-                      onChange={(e) => setSelectedLang(e.target.value as Language)}
-                      disabled={generationLoading}
-                      className="bg-[#0a0a0a] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
-                    >
-                      {adminLanguages.map((langOpt) => (
-                        <option key={langOpt.code} value={langOpt.code}>
-                          {langOpt.label}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="admin-target-lang" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                        <Globe size={12} className="text-[#FF1E27]" />
+                        Language:
+                      </label>
+                      <select
+                        id="admin-target-lang"
+                        value={selectedLang}
+                        onChange={(e) => setSelectedLang(e.target.value as Language)}
+                        disabled={generationLoading}
+                        className="bg-[#0a0a0a] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
+                      >
+                        {adminLanguages.map((langOpt) => (
+                          <option key={langOpt.code} value={langOpt.code}>
+                            {langOpt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="admin-target-status" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+                        Mode:
+                      </label>
+                      <select
+                        id="admin-target-status"
+                        value={selectedStatus}
+                        onChange={(e) => setSelectedStatus(e.target.value as 'published' | 'draft')}
+                        disabled={generationLoading}
+                        className="bg-[#0a0a0a] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
+                      >
+                        <option value="published">Publish Immediately</option>
+                        <option value="draft">Save as Draft (Review First)</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-3">
@@ -777,7 +902,7 @@ export default function SecretSeoAdmin() {
                       {status === 'success' ? 'Execution Success' : 'Execution Error'}
                     </h4>
                     <p className="text-sm font-medium">{message}</p>
-                    {lastGeneratedSlug && (
+                    {lastGeneratedSlug && lastGeneratedStatus === 'published' && (
                       <div className="pt-2">
                         <a
                           href={`/${lastGeneratedLang}/blog/${lastGeneratedSlug}`}
@@ -787,6 +912,17 @@ export default function SecretSeoAdmin() {
                         >
                           <Eye size={13} /> View Published Article Live ({`/${lastGeneratedLang}/blog/${lastGeneratedSlug}`})
                         </a>
+                      </div>
+                    )}
+                    {lastGeneratedSlug && lastGeneratedStatus === 'draft' && (
+                      <div className="pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setBlogStatusFilter('draft')}
+                          className="inline-flex items-center gap-1.5 text-xs bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 font-bold px-3 py-1.5 rounded-lg transition-colors border border-yellow-500/30 cursor-pointer"
+                        >
+                          <Clock size={13} /> Saved as Draft — Review &amp; Publish Below
+                        </button>
                       </div>
                     )}
                   </div>
@@ -835,6 +971,16 @@ export default function SecretSeoAdmin() {
               {activeTab === 'articles' && (
                 <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                   <select
+                    aria-label="Filter articles by status"
+                    value={blogStatusFilter}
+                    onChange={(e) => setBlogStatusFilter(e.target.value as 'all' | 'published' | 'draft')}
+                    className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27]"
+                  >
+                    <option value="all">All Status ({stats.totalArticles})</option>
+                    <option value="published">Published ({stats.publishedArticles})</option>
+                    <option value="draft">Drafts ({stats.draftArticles})</option>
+                  </select>
+                  <select
                     aria-label="Filter articles by language"
                     value={blogLangFilter}
                     onChange={(e) => setBlogLangFilter(e.target.value as 'all' | Language)}
@@ -852,7 +998,7 @@ export default function SecretSeoAdmin() {
                     value={blogSearch}
                     onChange={(e) => setBlogSearch(e.target.value)}
                     placeholder="Search articles..."
-                    className="w-full sm:w-64 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27]"
+                    className="w-full sm:w-56 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27]"
                   />
                 </div>
               )}
@@ -878,6 +1024,10 @@ export default function SecretSeoAdmin() {
                   <div className="grid grid-cols-1 gap-4">
                     {filteredBlogPosts.map((post) => {
                       const postLang = post.lang || 'en';
+                      const isDraft = post.status === 'draft';
+                      const isThinContent =
+                        (post.content || '').trim().length < 900 ||
+                        ((post.title || '').startsWith('How to Optimize ') && (post.content || '').includes('The Complete 2026 Guide'));
                       return (
                       <div 
                         key={`${postLang}-${post.id || post.slug}`} 
@@ -892,9 +1042,18 @@ export default function SecretSeoAdmin() {
                               <h3 className="text-base font-bold text-gray-100 leading-snug">
                                 {post.title}
                               </h3>
-                              <span className="text-[10px] font-extrabold uppercase bg-green-500/10 border border-green-500/20 text-green-400 px-2.5 py-0.5 rounded-full">
-                                {post.status || 'published'}
+                              <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${
+                                isDraft
+                                  ? 'bg-yellow-500/10 border-yellow-500/30 text-yellow-400'
+                                  : 'bg-green-500/10 border-green-500/20 text-green-400'
+                              }`}>
+                                {isDraft ? 'draft' : 'published'}
                               </span>
+                              {isThinContent && (
+                                <span className="text-[10px] font-bold bg-orange-500/10 border border-orange-500/30 text-orange-300 px-2 py-0.5 rounded-full">
+                                  Thin SEO — Consider Rewrite
+                                </span>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-3 text-xs text-gray-500 font-mono">
@@ -911,16 +1070,30 @@ export default function SecretSeoAdmin() {
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 flex-shrink-0">
-                            <a
-                              href={`/${postLang}/blog/${post.slug}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1.5 text-xs bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg border border-white/5 transition-colors"
+                          <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePublish(post)}
+                              className={`flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-colors cursor-pointer font-bold ${
+                                isDraft
+                                  ? 'bg-green-500/15 hover:bg-green-500/25 text-green-300 border-green-500/30'
+                                  : 'bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-300 border-yellow-500/25'
+                              }`}
                             >
-                              <Eye size={13} />
-                              View
-                            </a>
+                              <CheckCircle size={13} />
+                              {isDraft ? 'Publish' : 'Set Draft'}
+                            </button>
+                            {!isDraft && (
+                              <a
+                                href={`/${postLang}/blog/${post.slug}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1.5 text-xs bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white px-3 py-1.5 rounded-lg border border-white/5 transition-colors"
+                              >
+                                <Eye size={13} />
+                                View
+                              </a>
+                            )}
                             <button
                               onClick={() => {
                                 setEditingPost({
@@ -988,31 +1161,43 @@ export default function SecretSeoAdmin() {
 
                     <div className="flex items-center gap-3">
                       <button
-                        onClick={handleRunSearch}
-                        disabled={loading || stats.pendingQueries === 0}
+                        onClick={() => handleRunSearch()}
+                        disabled={loading || queries.filter(q => q.status === 'pending').length === 0}
                         className="flex items-center gap-2 px-4 py-2 bg-[#FF1E27] hover:bg-[#e0141d] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer shadow-md shadow-[#FF1E27]/20"
                       >
                         {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-                        {loading ? 'Running SerpApi...' : 'Run SEO Engine'}
+                        {loading ? 'Running SerpApi...' : 'Research Next Pending'}
                       </button>
                     </div>
                   </div>
 
-                  <form onSubmit={handleAddQuery} className="flex gap-2">
+                  <form onSubmit={handleAddQuery} className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      aria-label="New keyword language"
+                      value={newQueryLang}
+                      onChange={(e) => setNewQueryLang(e.target.value as Language)}
+                      className="px-3 py-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-yellow-500/50"
+                    >
+                      {adminLanguages.map((langOpt) => (
+                        <option key={langOpt.code} value={langOpt.code}>
+                          {langOpt.code.toUpperCase()}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       type="text"
                       value={newQuery}
                       onChange={(e) => setNewQuery(e.target.value)}
-                      placeholder="Add keyword to search queue (e.g. best iptv subscription 2026)..."
+                      placeholder="Add keyword to Firestore queue (e.g. best iptv player samsung tizen 2026)..."
                       className="flex-1 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl focus:border-yellow-500/50 outline-none text-xs text-white"
                     />
                     <button
                       type="submit"
                       disabled={addQueryLoading || !newQuery.trim()}
-                      className="flex items-center gap-1.5 px-4 py-2.5 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 rounded-xl text-xs font-bold transition-all border border-yellow-500/20 disabled:opacity-50 cursor-pointer"
+                      className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-400 rounded-xl text-xs font-bold transition-all border border-yellow-500/20 disabled:opacity-50 cursor-pointer"
                     >
                       {addQueryLoading ? <Loader2 size={13} className="animate-spin" /> : <PlusCircle size={13} />}
-                      Add
+                      Add Keyword
                     </button>
                   </form>
                 </div>
@@ -1025,27 +1210,59 @@ export default function SecretSeoAdmin() {
                     </div>
                   ) : (
                     filteredQueries.map((q) => (
-                      <div key={q.id} className="p-4 flex items-center justify-between gap-4 hover:bg-white/[0.01]">
+                      <div key={q.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/[0.01]">
                         <div className="space-y-1">
-                          <div className="text-xs font-bold text-gray-200">{q.query_string}</div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10px] font-extrabold uppercase bg-white/5 border border-white/15 text-gray-200 px-2 py-0.5 rounded">
+                              {(q.lang || 'en').toUpperCase()}
+                            </span>
+                            {q.pillar && (
+                              <span className="text-[10px] font-semibold uppercase bg-blue-500/10 border border-blue-500/20 text-blue-300 px-2 py-0.5 rounded">
+                                {q.pillar}
+                              </span>
+                            )}
+                            <span className="text-xs font-bold text-gray-200">{q.query_string}</span>
+                          </div>
                           <div className="text-[10px] text-gray-500">Created: {new Date(q.created_at).toLocaleDateString()}</div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className={`text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full border ${
                             q.status === 'completed' 
                               ? 'bg-green-500/10 border-green-500/20 text-green-400' 
+                              : q.status === 'researched'
+                              ? 'bg-blue-500/10 border-blue-500/20 text-blue-300'
+                              : q.status === 'failed'
+                              ? 'bg-red-500/10 border-red-500/20 text-red-400'
                               : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-400'
                           }`}>
                             {q.status}
                           </span>
                           <button
-                            onClick={() => handleGenerateContent(q.query_string)}
+                            type="button"
+                            onClick={() => handleRunSearch(q.id)}
+                            disabled={loading}
+                            className="flex items-center gap-1 text-[11px] bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 px-2.5 py-1 rounded-lg border border-blue-500/20 transition-colors cursor-pointer"
+                          >
+                            <Search size={11} />
+                            SERP
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleGenerateContent(q.query_string, q.lang || 'en', q.id)}
                             disabled={generationLoading}
                             className="flex items-center gap-1 text-[11px] bg-[#FF1E27]/10 hover:bg-[#FF1E27]/20 text-[#FF1E27] px-2.5 py-1 rounded-lg border border-[#FF1E27]/20 transition-colors cursor-pointer"
                           >
                             <Sparkles size={11} />
-                            Generate Post
+                            Generate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteQuery(q.id)}
+                            className="p-1.5 text-gray-500 hover:text-red-400 bg-white/5 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                            aria-label="Delete keyword"
+                          >
+                            <Trash2 size={12} />
                           </button>
                         </div>
                       </div>
@@ -1061,8 +1278,8 @@ export default function SecretSeoAdmin() {
                 {links.length === 0 ? (
                   <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-12 text-center text-gray-500">
                     <Database className="w-8 h-8 mx-auto mb-3 text-gray-600" />
-                    <h4 className="text-sm font-semibold">No extracted links found</h4>
-                    <p className="text-xs text-gray-600 mt-1">Run the SEO Engine from the queue to extract competitor snippets.</p>
+                    <h4 className="text-sm font-semibold">No extracted SERP insights yet</h4>
+                    <p className="text-xs text-gray-600 mt-1">Click &ldquo;SERP&rdquo; in Search Keywords Queue to extract competitor snippets and Google People Also Ask questions.</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4">
@@ -1095,6 +1312,15 @@ export default function SecretSeoAdmin() {
                           <p className="text-xs text-gray-400 font-light leading-relaxed">
                             {link.snippet}
                           </p>
+                        )}
+                        {Array.isArray(link.related_questions) && link.related_questions.length > 0 && (
+                          <div className="pt-2 border-t border-white/5 flex flex-wrap gap-1.5">
+                            {link.related_questions.map((question, idx) => (
+                              <span key={idx} className="text-[10px] bg-blue-500/10 border border-blue-500/20 text-blue-300 px-2 py-0.5 rounded-md">
+                                ? {question}
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
                     ))}

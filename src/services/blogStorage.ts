@@ -47,12 +47,14 @@ export function formatMarkdownWithFrontmatter(post: {
   tags: string[];
   description: string;
   content: string;
+  status?: 'published' | 'draft';
   coverImage?: string;
 }): string {
   const cleanTitle = post.title.replace(/"/g, '\\"');
   const cleanDesc = post.description.replace(/"/g, '\\"');
   const tagsFormatted = JSON.stringify(post.tags || ['streaming', '4k']);
   const cover = post.coverImage || '/redstream_blog_cover.svg';
+  const statusLine = post.status === 'draft' ? `\nstatus: "draft"` : '';
 
   return `---
 title: "${cleanTitle}"
@@ -60,7 +62,7 @@ date: "${post.date}"
 author: "${post.author || 'RedStream Expert'}"
 tags: ${tagsFormatted}
 description: "${cleanDesc}"
-cover_image: "${cover}"
+cover_image: "${cover}"${statusLine}
 ---
 
 ${post.content.trim()}
@@ -98,6 +100,7 @@ export function parseMarkdownFile(rawContent: string, slug: string, lang: string
   let description = '';
   let tags: string[] = ['streaming'];
   let cover_image: string | undefined;
+  let status: 'published' | 'draft' = 'published';
 
   yamlBlock.split('\n').forEach((line) => {
     const colonIndex = line.indexOf(':');
@@ -113,6 +116,7 @@ export function parseMarkdownFile(rawContent: string, slug: string, lang: string
       if (key === 'date') date = val;
       if (key === 'author') author = val;
       if (key === 'description') description = val;
+      if (key === 'status' && val === 'draft') status = 'draft';
       if (key === 'cover_image' || key === 'coverImage') cover_image = normalizeCoverImagePath(val);
       if (key === 'tags') {
         try {
@@ -129,7 +133,7 @@ export function parseMarkdownFile(rawContent: string, slug: string, lang: string
   });
 
   return {
-    id: slug,
+    id: lang === 'en' ? slug : `${lang}-${slug}`,
     title,
     slug,
     lang,
@@ -138,7 +142,7 @@ export function parseMarkdownFile(rawContent: string, slug: string, lang: string
     tags,
     author,
     date,
-    status: 'published',
+    status,
     created_at: mtime ? mtime.toISOString() : new Date(date).toISOString(),
     cover_image,
   };
@@ -180,7 +184,7 @@ function saveDataUriCoverToDisk(slug: string, coverDataUri: string): string {
  * 2. Dynamic JSON cache
  * 3. Firestore `blog_posts` (takes precedence for dynamic updates)
  */
-export async function getAllBlogPosts(filterLang: string = 'en'): Promise<BlogPostItem[]> {
+export async function getAllBlogPosts(filterLang: string = 'en', includeDrafts: boolean = false): Promise<BlogPostItem[]> {
   ensureDirectories();
   const postsMap = new Map<string, BlogPostItem>();
   const langsToRead = filterLang === 'all' ? [...SUPPORTED_LANGS] : [filterLang];
@@ -252,8 +256,18 @@ export async function getAllBlogPosts(filterLang: string = 'en'): Promise<BlogPo
         });
       });
     } else {
-      const q = query(collection(db, 'blog_posts'), where('status', '==', 'published'));
-      const snapshot = await getDocs(q);
+      let snapshot;
+      if (includeDrafts) {
+        try {
+          snapshot = await getDocs(collection(db, 'blog_posts'));
+        } catch {
+          const q = query(collection(db, 'blog_posts'), where('status', '==', 'published'));
+          snapshot = await getDocs(q);
+        }
+      } else {
+        const q = query(collection(db, 'blog_posts'), where('status', '==', 'published'));
+        snapshot = await getDocs(q);
+      }
       snapshot.forEach(docSnap => {
         const data = docSnap.data();
         const postLang = (data.lang as string) || 'en';
@@ -283,14 +297,14 @@ export async function getAllBlogPosts(filterLang: string = 'en'): Promise<BlogPo
     console.error('[BlogStorage] Error reading from Firestore:', err);
   }
 
-  const allPosts = Array.from(postsMap.values());
+  const allPosts = Array.from(postsMap.values()).filter(p => includeDrafts || p.status !== 'draft');
   return allPosts.sort(
     (a, b) => new Date(b.date || b.created_at || 0).getTime() - new Date(a.date || a.created_at || 0).getTime()
   );
 }
 
-export async function getBlogPostBySlug(slug: string, lang?: string): Promise<BlogPostItem | null> {
-  const all = await getAllBlogPosts(lang || 'all');
+export async function getBlogPostBySlug(slug: string, lang?: string, includeDrafts: boolean = false): Promise<BlogPostItem | null> {
+  const all = await getAllBlogPosts(lang || 'all', includeDrafts);
   if (lang) {
     const exact = all.find(p => p.slug === slug && (p.lang || 'en') === lang);
     if (exact) return exact;
@@ -351,6 +365,7 @@ export async function saveBlogPost(post: {
       tags: fullPost.tags,
       description: fullPost.description,
       content: fullPost.content,
+      status: fullPost.status,
       coverImage: finalCoverImage,
     });
     const filePath = path.join(langDir, `${cleanSlug}.md`);
@@ -415,7 +430,7 @@ export async function updateBlogPost(
   }
 ): Promise<BlogPostItem | null> {
   ensureDirectories();
-  const all = await getAllBlogPosts('all');
+  const all = await getAllBlogPosts('all', true);
   const existing = all.find(p => p.id == idOrSlug || p.slug === String(idOrSlug));
 
   if (!existing) {
@@ -458,6 +473,7 @@ export async function updateBlogPost(
       tags: existing.tags,
       description: existing.description,
       content: existing.content,
+      status: existing.status,
       coverImage: existing.cover_image,
     });
     fs.writeFileSync(newFilePath, mdContent, 'utf-8');
@@ -544,7 +560,7 @@ export async function updateBlogPost(
 
 export async function deleteBlogPost(idOrSlug: string | number): Promise<boolean> {
   ensureDirectories();
-  const all = await getAllBlogPosts('all');
+  const all = await getAllBlogPosts('all', true);
   const post = all.find(p => p.id == idOrSlug || p.slug === String(idOrSlug));
 
   if (!post) {
