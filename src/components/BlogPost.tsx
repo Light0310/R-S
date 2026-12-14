@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { resolvePostCover } from './BlogList';
 import { useCheckout } from '../context/CheckoutContext';
+import { BASE_ORIGIN, buildBlogPostSchema } from '../utils/schemaBuilder';
+import { applySeoHead } from '../utils/seoHead';
 
 interface BlogPostProps {
   post: BlogPost;
@@ -34,69 +36,25 @@ export default function BlogPostComponent({ post, relatedPosts = [], lang, t }: 
   const coverImage = resolvePostCover(post);
 
   useEffect(() => {
-    document.title = `${post.title} | RedStream™`;
-    let metaDescription = document.querySelector('meta[name="description"]');
-    if (!metaDescription) {
-      metaDescription = document.createElement('meta');
-      metaDescription.setAttribute('name', 'description');
-      document.head.appendChild(metaDescription);
-    }
-    metaDescription.setAttribute('content', post.description || post.title);
-
-    let metaOgImage = document.querySelector('meta[property="og:image"]');
-    if (!metaOgImage) {
-      metaOgImage = document.createElement('meta');
-      metaOgImage.setAttribute('property', 'og:image');
-      document.head.appendChild(metaOgImage);
-    }
+    const postLang = post.lang || lang;
+    const postUrl = `${BASE_ORIGIN}/${postLang}/blog/${post.slug}`;
     const ogImageSrc = coverImage.startsWith('http')
       ? coverImage
-      : `${window.location.origin}${coverImage}`;
-    metaOgImage.setAttribute('content', ogImageSrc);
+      : `${BASE_ORIGIN}${coverImage}`;
 
-    const schemaId = 'blog-post-article-schema';
-    let scriptTag = document.getElementById(schemaId) as HTMLScriptElement | null;
-    if (!scriptTag) {
-      scriptTag = document.createElement('script');
-      scriptTag.id = schemaId;
-      scriptTag.type = 'application/ld+json';
-      document.head.appendChild(scriptTag);
-    }
-    scriptTag.text = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'TechArticle',
-      headline: post.title,
+    applySeoHead({
+      title: `${post.title} | RedStream™`,
       description: post.description || post.title,
-      image: [ogImageSrc],
-      datePublished: post.date || new Date().toISOString().split('T')[0],
-      author: {
-        '@type': 'Person',
-        name: post.author || 'RedStream Engineering Team',
-      },
-      publisher: {
-        '@type': 'Organization',
-        name: 'RedStream™',
-        logo: {
-          '@type': 'ImageObject',
-          url: `${window.location.origin}/android-chrome-512x512.png`,
-        },
-      },
-      mainEntityOfPage: {
-        '@type': 'WebPage',
-        '@id': window.location.href,
-      },
+      canonicalUrl: postUrl,
+      ogType: 'article',
+      ogImage: ogImageSrc,
+      lang: postLang,
+      dir: postLang === 'ar' ? 'rtl' : 'ltr',
+      robots: 'index, follow',
+      hreflangs: [{ lang: postLang, href: postUrl }],
+      schemaGraph: buildBlogPostSchema(post, BASE_ORIGIN),
     });
-
-    return () => {
-      document.title = 'RedStream™ Official | Live Sports, HD Streams & 4K Premium TV';
-      metaDescription?.setAttribute(
-        'content',
-        'Watch RedStream live sports without buffering. Direct 4K access to football, UFC, NBA, movies & 20,000+ live channels.'
-      );
-      metaOgImage?.setAttribute('content', `${window.location.origin}/whatsapp_order_preview.png`);
-      document.getElementById(schemaId)?.remove();
-    };
-  }, [post, coverImage]);
+  }, [post, coverImage, lang]);
 
   const tableOfContents = useMemo(() => {
     if (!post.content) return [];

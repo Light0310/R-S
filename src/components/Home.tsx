@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Tv,
   Smartphone,
@@ -64,12 +65,12 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
   ];
 
   const devices = [
-    { name: 'Smart TV (Samsung & LG)', icon: <Tv className="w-7 h-7" /> },
-    { name: 'Amazon Firestick 4K', icon: <Cast className="w-7 h-7" /> },
-    { name: 'Apple TV & iOS', icon: <Monitor className="w-7 h-7" /> },
-    { name: 'Android TV & Mobile', icon: <Smartphone className="w-7 h-7" /> },
-    { name: 'MAG / Formuler Boxes', icon: <Server className="w-7 h-7" /> },
-    { name: 'PC / Mac Web Player', icon: <Monitor className="w-7 h-7" /> },
+    { name: 'Smart TV (Samsung)', icon: <Tv className="w-7 h-7" />, to: '/devices/samsung-smart-tv' },
+    { name: 'LG webOS TV', icon: <Tv className="w-7 h-7" />, to: '/devices/lg-webos-tv' },
+    { name: 'Amazon Firestick 4K', icon: <Cast className="w-7 h-7" />, to: '/devices/firestick-4k-max' },
+    { name: 'Apple TV 4K & iOS', icon: <Monitor className="w-7 h-7" />, to: '/devices/apple-tv-4k' },
+    { name: 'Android TV & Mobile', icon: <Smartphone className="w-7 h-7" />, to: '/en/blog' },
+    { name: 'MAG / Formuler / PC', icon: <Server className="w-7 h-7" />, to: '/devices/firestick-4k-max' },
   ];
 
   return (
@@ -246,13 +247,14 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
 
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {devices.map(device => (
-              <div
+              <Link
                 key={device.name}
-                className="rounded-2xl bg-[#0e0e13] border border-white/[0.08] hover:border-white/25 p-5 flex flex-col items-center text-center gap-3 transition-colors"
+                to={device.to}
+                className="rounded-2xl bg-[#0e0e13] border border-white/[0.08] hover:border-[#FF1E27]/40 p-5 flex flex-col items-center text-center gap-3 transition-colors"
               >
                 <div className="text-zinc-300">{device.icon}</div>
                 <span className="text-xs font-semibold text-zinc-200 leading-snug">{device.name}</span>
-              </div>
+              </Link>
             ))}
           </div>
         </div>

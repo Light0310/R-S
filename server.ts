@@ -8,6 +8,17 @@ import seoRoutes from './src/routes/seoRoutes';
 import { initializeDatabase } from './src/controllers/seoController';
 import { initCronScheduler } from './src/utils/cronScheduler';
 import { getAllBlogPosts, getBlogPostBySlug } from './src/services/blogStorage';
+import { COUNTRIES_DATA } from './src/data/geoCountries';
+import { DEVICE_SLUGS } from './src/data/deviceGuides';
+import { LIVE_MATCHES } from './src/data/liveMatches';
+import {
+  BASE_ORIGIN,
+  buildBlogPostSchema,
+  HreflangEntry,
+  normalizeCanonicalPath,
+  resolveStaticRouteSeo,
+  SUPPORTED_LANGUAGES,
+} from './src/utils/schemaBuilder';
 
 function escapeHtmlAttr(value: string): string {
   return value
@@ -35,11 +46,14 @@ function isAllowedOrigin(origin: string | undefined): boolean {
   }
 }
 
-async function startServer() {
-  // Optional Postgres initialization (skipped automatically when SQL_HOST is unset)
-  await initializeDatabase();
+function buildHreflangHtml(entries: HreflangEntry[]): string {
+  return entries
+    .map(e => `<link rel="alternate" hreflang="${escapeHtmlAttr(e.lang)}" href="${escapeHtmlAttr(e.href)}" />`)
+    .join('\n  ');
+}
 
-  // Initialize background scheduler
+async function startServer() {
+  await initializeDatabase();
   initCronScheduler();
 
   const app = express();
@@ -47,7 +61,7 @@ async function startServer() {
 
   app.use(compression());
 
-  // SEO Strict Redirection Middleware (Force HTTPS and WWW on production domain)
+  // SEO Canonical & Anti-Duplication Redirects (HTTPS, WWW, /en -> /, trailing slash strip)
   app.use((req, res, next) => {
     const host = req.get('host') || '';
     if (host === 'red-stream.store' || host === 'redstream-iptv.com') {
@@ -57,6 +71,22 @@ async function startServer() {
     if (protocol === 'http' && host.includes('red-stream.store')) {
       return res.redirect(301, `https://${host}${req.url}`);
     }
+
+    if (req.method === 'GET' && !req.path.startsWith('/api/') && !req.path.includes('.')) {
+      if (req.path === '/en' || req.path === '/en/' || req.path === '/en/home' || req.path === '/en/home/') {
+        const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+        return res.redirect(301, `/${qs}`);
+      }
+      if (/^\/(fr|ar|es|de|nl|ru)\/?$/.test(req.path)) {
+        const code = req.path.replace(/\//g, '');
+        return res.redirect(301, `/${code}/home`);
+      }
+      if (req.path.length > 1 && req.path.endsWith('/')) {
+        const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+        return res.redirect(301, `${req.path.slice(0, -1)}${qs}`);
+      }
+    }
+
     next();
   });
 
@@ -74,19 +104,16 @@ async function startServer() {
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  // Mount SEO & Blog API routes
   app.use('/api/seo', seoRoutes);
 
-  // Dynamic XML Sitemap powered by static routes + Firestore + Markdown blog posts
+  // Dynamic XML Sitemap powered by static routes + expanded Geo/Devices + Matches + Firestore/Markdown posts
   app.get('/sitemap.xml', async (req, res) => {
     try {
       const host = req.get('X-Forwarded-Host') || req.get('host') || 'www.red-stream.store';
       const protocol = req.get('X-Forwarded-Proto') || req.protocol || 'https';
       const baseUrl = `${protocol}://${host}`;
 
-      const languages = ['en', 'es', 'fr', 'de', 'nl', 'ar', 'ru'];
       const urlMap = new Map<string, { loc: string; lastmod?: string; changefreq: string; priority: string }>();
-
       const addUrl = (loc: string, changefreq: string, priority: string, lastmod?: string) => {
         if (!urlMap.has(loc)) {
           urlMap.set(loc, { loc, lastmod, changefreq, priority });
@@ -94,36 +121,30 @@ async function startServer() {
       };
 
       addUrl(`${baseUrl}/`, 'daily', '1.0');
-      addUrl(`${baseUrl}/sitemap`, 'weekly', '0.8');
+      addUrl(`${baseUrl}/sitemap`, 'weekly', '0.7');
 
-      languages.forEach(lang => {
+      SUPPORTED_LANGUAGES.forEach(lang => {
         if (lang !== 'en') {
-          addUrl(`${baseUrl}/${lang}/home`, 'daily', '1.0');
+          addUrl(`${baseUrl}/${lang}/home`, 'daily', '0.9');
         }
         addUrl(`${baseUrl}/${lang}/blog`, 'daily', '0.8');
       });
 
-      const geoCountries = ['france', 'uk', 'belgique', 'suisse', 'espana', 'germany', 'netherlands'];
-      geoCountries.forEach(country => {
-        addUrl(`${baseUrl}/iptv-${country}`, 'daily', '0.9');
+      Object.keys(COUNTRIES_DATA).forEach(country => {
+        addUrl(`${baseUrl}/iptv-${country}`, 'weekly', '0.9');
+      });
+
+      DEVICE_SLUGS.forEach(deviceSlug => {
+        addUrl(`${baseUrl}/devices/${deviceSlug}`, 'weekly', '0.9');
       });
 
       addUrl(`${baseUrl}/matches`, 'hourly', '1.0');
-      const matchSlugs = [
-        'el-clasico-real-madrid-vs-barcelona',
-        'psg-vs-marseille-le-classique',
-        'arsenal-vs-man-city-premier-league',
-        'champions-league-live-streaming-4k',
-        'ufc-mega-championship-live-stream',
-        'liverpool-vs-chelsea-stream',
-      ];
-      matchSlugs.forEach(slug => {
-        addUrl(`${baseUrl}/matches/${slug}`, 'hourly', '1.0');
+      LIVE_MATCHES.forEach(match => {
+        addUrl(`${baseUrl}/matches/${match.slug}`, 'hourly', '0.9');
       });
 
-      // Merge ALL blog posts (static Markdown across all 7 languages + Firestore posts)
       try {
-        const allPosts = await getAllBlogPosts('all');
+        const allPosts = await getAllBlogPosts('all', false);
         allPosts
           .filter(p => p.status !== 'draft')
           .forEach(post => {
@@ -177,6 +198,9 @@ async function startServer() {
 
     const content = `User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /secret-seo-admin
+Disallow: /api/
 
 # Generative Engine Optimization (GEO) AI Crawlers
 User-agent: GPTBot
@@ -233,7 +257,6 @@ Sitemap: ${baseUrl}/sitemap.xml
     res.status(200).send('pong');
   });
 
-  // Self-ping interval to keep Render free tier awake
   setInterval(() => {
     const host = process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`;
     fetch(`${host}/api/ping`).catch(() => {});
@@ -253,15 +276,13 @@ Sitemap: ${baseUrl}/sitemap.xml
         maxAge: '1y',
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
-            res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000');
+            res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
           }
         },
       })
     );
 
     let cachedBaseIndexHtml: string | null = null;
-    let cachedSeoLinksHtml: string | null = null;
-    let lastSeoCacheTime = 0;
 
     const getBaseIndexHtml = (): string => {
       if (!cachedBaseIndexHtml) {
@@ -274,78 +295,38 @@ Sitemap: ${baseUrl}/sitemap.xml
       return cachedBaseIndexHtml || '';
     };
 
-    const getSeoLinks = async (): Promise<string> => {
-      const now = Date.now();
-      if (cachedSeoLinksHtml && now - lastSeoCacheTime < 10 * 60 * 1000) {
-        return cachedSeoLinksHtml;
-      }
-      try {
-        const languages = ['en', 'es', 'fr', 'de', 'nl', 'ar', 'ru'];
-        let allLinks = '';
-
-        languages.forEach(lang => {
-          if (lang !== 'en') allLinks += `<a href="/${lang}/home">Home ${lang}</a>`;
-          allLinks += `<a href="/${lang}/blog">Blog ${lang}</a>`;
-        });
-
-        const allPosts = await getAllBlogPosts('all');
-        allPosts
-          .filter(p => p.status !== 'draft')
-          .forEach(post => {
-            const lang = post.lang || 'en';
-            allLinks += `<a href="/${lang}/blog/${post.slug}">${escapeHtmlAttr(post.title)}</a>`;
-          });
-
-        cachedSeoLinksHtml = `<div id="sitemap-links" style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; white-space: nowrap; border: 0; opacity: 0.01;">${allLinks}</div>`;
-        lastSeoCacheTime = now;
-      } catch (e) {
-        console.error('Error generating sitemap HTML links', e);
-        cachedSeoLinksHtml = '<!-- SEO ERROR -->';
-      }
-      return cachedSeoLinksHtml;
-    };
-
     app.get('*', async (req, res) => {
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=86400, stale-while-revalidate=2592000');
-
-      const baseUrl = 'https://www.red-stream.store';
-      let normalizedPath = req.path;
-      if (normalizedPath === '/en/home' || normalizedPath === '/en' || normalizedPath === '/en/') {
-        normalizedPath = '/';
-      } else if (normalizedPath.endsWith('/') && normalizedPath.length > 1) {
-        normalizedPath = normalizedPath.slice(0, -1);
+      const normalizedPath = normalizeCanonicalPath(req.path);
+      if (normalizedPath === '/admin' || normalizedPath === '/secret-seo-admin') {
+        res.setHeader('Cache-Control', 'no-store');
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
       }
-      const canonicalUrl = `${baseUrl}${normalizedPath}`;
 
       const data = getBaseIndexHtml();
       if (!data) {
         return res.sendFile(path.join(distPath, 'index.html'));
       }
 
-      const seoLinksHtml = await getSeoLinks();
+      let modifiedHtml = data;
+      const baseUrl = BASE_ORIGIN;
 
-      let modifiedHtml = data
-        .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${canonicalUrl}" />`)
-        .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${canonicalUrl}" />`);
-
-      const langRouteMatch = normalizedPath.match(/^\/(en|fr|ar|es|de|nl|ru)(\/|$)/);
-      const pageLang = langRouteMatch ? langRouteMatch[1] : 'en';
-      const pageDir = pageLang === 'ar' ? 'rtl' : 'ltr';
-      modifiedHtml = modifiedHtml.replace(
-        /<html([^>]*)>/i,
-        `<html lang="${pageLang}" dir="${pageDir}">`
-      );
-
-      // Server-side meta & schema injection for Blog Posts (Markdown + Firestore)
-      const blogMatch = normalizedPath.match(/^\/([a-z]{2})\/blog\/([^\/]+)$/);
+      const blogMatch = normalizedPath.match(/^\/(en|fr|ar|es|de|nl|ru)\/blog\/([^/]+)$/);
       if (blogMatch) {
         const lang = blogMatch[1];
         const slug = blogMatch[2];
         try {
           const post = await getBlogPostBySlug(slug, lang, false);
-          if (post && post.status !== 'draft') {
-            const safeTitle = escapeHtmlAttr(post.title);
+          if (!post) {
+            // Check if slug belongs to another language; 301 redirect cleanly instead of serving duplicate English content under wrong /lang
+            const fallbackLangPost = await getBlogPostBySlug(slug, undefined, false);
+            if (fallbackLangPost && fallbackLangPost.lang && fallbackLangPost.lang !== lang) {
+              return res.redirect(301, `/${fallbackLangPost.lang}/blog/${fallbackLangPost.slug}`);
+            }
+          } else if (post.status !== 'draft') {
+            const safeTitle = escapeHtmlAttr(`${post.title} | RedStream™`);
             const safeDesc = escapeHtmlAttr(post.description || post.title);
+            const postUrl = `${baseUrl}/${lang}/blog/${slug}`;
             const blogImage = post.cover_image;
             const fullImageUrl = blogImage
               ? blogImage.startsWith('http')
@@ -355,52 +336,78 @@ Sitemap: ${baseUrl}/sitemap.xml
                 : `${baseUrl}${blogImage}`
               : `${baseUrl}/redstream_blog_cover.svg`;
 
+            // Only emit hreflang alternates for languages that genuinely have a published translation with the same slug
+            const allPublished = await getAllBlogPosts('all', false);
+            const siblingHreflangs: HreflangEntry[] = allPublished
+              .filter(p => p.slug === slug && p.status !== 'draft')
+              .map(p => ({ lang: p.lang || 'en', href: `${baseUrl}/${p.lang || 'en'}/blog/${slug}` }));
+
+            const schemaJson = JSON.stringify(buildBlogPostSchema(post, baseUrl));
             modifiedHtml = modifiedHtml
-              .replace(/<title>.*?<\/title>/gi, `<title>${safeTitle} | RedStream™</title>`)
-              .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:title" content="${safeTitle} | RedStream™" />`)
-              .replace(/<meta\s+property="twitter:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:title" content="${safeTitle} | RedStream™" />`)
+              .replace(/<html([^>]*)>/i, `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
+              .replace(/<title>.*?<\/title>/gi, `<title>${safeTitle}</title>`)
+              .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${postUrl}" />`)
               .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/gi, `<meta name="description" content="${safeDesc}" />`)
+              .replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:type" content="article" />`)
+              .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${postUrl}" />`)
+              .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:title" content="${safeTitle}" />`)
               .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:description" content="${safeDesc}" />`)
-              .replace(/<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:description" content="${safeDesc}" />`)
               .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:image" content="${fullImageUrl}" />`)
-              .replace(/<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:image" content="${fullImageUrl}" />`);
+              .replace(/<meta\s+property="twitter:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:url" content="${postUrl}" />`)
+              .replace(/<meta\s+property="twitter:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:title" content="${safeTitle}" />`)
+              .replace(/<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:description" content="${safeDesc}" />`)
+              .replace(/<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:image" content="${fullImageUrl}" />`)
+              .replace(
+                /<script\s+id="redstream-schema"\s+type="application\/ld\+json">[\s\S]*?<\/script>/i,
+                `<script id="redstream-schema" type="application/ld+json">${schemaJson}</script>`
+              );
 
-            const articleSchema = {
-              '@context': 'https://schema.org',
-              '@type': 'BlogPosting',
-              mainEntityOfPage: {
-                '@type': 'WebPage',
-                '@id': canonicalUrl,
-              },
-              headline: post.title,
-              description: post.description || '',
-              image: fullImageUrl,
-              datePublished: post.date || post.created_at,
-              author: {
-                '@type': 'Organization',
-                name: post.author || 'RedStream Engineering Team',
-              },
-              publisher: {
-                '@type': 'Organization',
-                name: 'RedStream™',
-                logo: {
-                  '@type': 'ImageObject',
-                  url: `${baseUrl}/android-chrome-512x512.png`,
-                },
-              },
-            };
-
-            modifiedHtml = modifiedHtml.replace(
-              '</head>',
-              `\n<script type="application/ld+json">\n${JSON.stringify(articleSchema)}\n</script>\n</head>`
-            );
+            if (siblingHreflangs.length > 0) {
+              modifiedHtml = modifiedHtml.replace('</head>', `  ${buildHreflangHtml(siblingHreflangs)}\n</head>`);
+            }
+            return res.send(modifiedHtml);
           }
         } catch (err) {
           console.error('[SSR Meta] Error resolving blog post meta:', err);
         }
       }
 
-      modifiedHtml = modifiedHtml.replace('</main>', '</main>' + seoLinksHtml);
+      const routeSeo = resolveStaticRouteSeo(normalizedPath, baseUrl);
+      if (routeSeo) {
+        const safeTitle = escapeHtmlAttr(routeSeo.title);
+        const safeDesc = escapeHtmlAttr(routeSeo.description);
+        const schemaJson = JSON.stringify(routeSeo.schemaGraph);
+
+        modifiedHtml = modifiedHtml
+          .replace(/<html([^>]*)>/i, `<html lang="${routeSeo.lang}" dir="${routeSeo.dir}">`)
+          .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, `<meta name="robots" content="${routeSeo.robots}" />`)
+          .replace(/<title>.*?<\/title>/gi, `<title>${safeTitle}</title>`)
+          .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${routeSeo.canonicalUrl}" />`)
+          .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/gi, `<meta name="description" content="${safeDesc}" />`)
+          .replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:type" content="${routeSeo.ogType}" />`)
+          .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${routeSeo.canonicalUrl}" />`)
+          .replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:title" content="${safeTitle}" />`)
+          .replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:description" content="${safeDesc}" />`)
+          .replace(/<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:image" content="${routeSeo.ogImage}" />`)
+          .replace(/<meta\s+property="twitter:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:url" content="${routeSeo.canonicalUrl}" />`)
+          .replace(/<meta\s+property="twitter:title"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:title" content="${safeTitle}" />`)
+          .replace(/<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:description" content="${safeDesc}" />`)
+          .replace(/<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:image" content="${routeSeo.ogImage}" />`)
+          .replace(
+            /<script\s+id="redstream-schema"\s+type="application\/ld\+json">[\s\S]*?<\/script>/i,
+            `<script id="redstream-schema" type="application/ld+json">${schemaJson}</script>`
+          );
+
+        if (routeSeo.hreflangs.length > 0) {
+          modifiedHtml = modifiedHtml.replace('</head>', `  ${buildHreflangHtml(routeSeo.hreflangs)}\n</head>`);
+        }
+      } else {
+        const canonicalUrl = `${baseUrl}${normalizedPath}`;
+        modifiedHtml = modifiedHtml
+          .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${canonicalUrl}" />`)
+          .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${canonicalUrl}" />`);
+      }
+
       res.send(modifiedHtml);
     });
   }

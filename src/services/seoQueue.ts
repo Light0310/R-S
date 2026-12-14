@@ -41,8 +41,108 @@ export interface CronMetaState {
 
 const QUERIES_COLLECTION = 'seo_queries';
 const LINKS_COLLECTION = 'seo_link_targets';
+const BACKLINKS_COLLECTION = 'seo_backlinks';
 const META_COLLECTION = 'seo_meta';
 const CRON_META_DOC_ID = 'cron_state';
+
+export type BacklinkStatus = 'new' | 'contacted' | 'placed' | 'ignored';
+export type DorkCategory = 'Listicle / Blog' | 'Forum / Community' | 'Guest / Resource';
+
+export interface SeoBacklinkOpportunity {
+  id: string;
+  url: string;
+  domain: string;
+  title: string;
+  snippet: string;
+  dork_query: string;
+  category: DorkCategory;
+  status: BacklinkStatus;
+  created_at: string;
+}
+
+export const DORK_PRESETS: Record<string, { label: string; dork: string; hl: string; gl: string }> = {
+  listicles: {
+    label: 'Tech Listicles',
+    dork: '("best firestick apps" OR "best streaming players") ("tivimate" OR "ibo player" OR "smarters") -site:red-stream.store',
+    hl: 'en',
+    gl: 'us',
+  },
+  forums: {
+    label: 'Reddit & Forums',
+    dork: 'site:reddit.com ("tivimate" OR "ibo player" OR "firestick 4k") ("buffering" OR "settings" OR "setup")',
+    hl: 'en',
+    gl: 'us',
+  },
+  comparisons: {
+    label: 'Cord-Cutting Guides',
+    dork: '("cord cutting guide" OR "cable tv alternatives") ("firestick" OR "smart tv") 2026 -site:red-stream.store',
+    hl: 'en',
+    gl: 'us',
+  },
+  french_hubs: {
+    label: 'FR Forums & Guides',
+    dork: '("tivimate" OR "iptv smarters" OR "smart tv") ("forum" OR "comparatif" OR "tutoriel") site:.fr -site:red-stream.store',
+    hl: 'fr',
+    gl: 'fr',
+  },
+  guest_resources: {
+    label: 'Guest Post Pages',
+    dork: '("write for us" OR "guest post" OR "contribute") ("smart tv" OR "streaming" OR "cord cutting")',
+    hl: 'en',
+    gl: 'us',
+  },
+};
+
+const TOPIC_STOPWORDS = new Set([
+  'how', 'to', 'the', 'and', 'for', 'with', 'in', 'on', 'of', 'best', 'top', 'guide',
+  'complete', 'ultimate', 'practical', 'setup', '2025', '2026', '2027',
+  'comment', 'pour', 'les', 'des', 'sur', 'dans', 'avec', 'meilleur', 'meilleure', 'guide',
+  'como', 'para', 'los', 'con', 'en', 'mejor', 'guia',
+  'wie', 'mit', 'und', 'fur', 'auf', 'die', 'der', 'das',
+  'hoe', 'met', 'voor', 'een', 'van',
+  'كيف', 'في', 'على', 'من', 'مع', 'افضل', 'شرح', 'دليل',
+  'как', 'для', 'без', 'на', 'в', 'и',
+]);
+
+function normalizeTopicTokens(input: string): Set<string> {
+  const cleaned = input
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06ff\u0400-\u04ff\s]/g, ' ')
+    .split(/\s+/)
+    .map(w => w.trim())
+    .filter(w => w.length >= 2 && !TOPIC_STOPWORDS.has(w));
+  return new Set(cleaned);
+}
+
+/**
+ * Computes token Jaccard similarity (0..1) between two topic strings to prevent SEO keyword cannibalization.
+ */
+export function computeTopicSimilarity(topicA: string, topicB: string): number {
+  const tokensA = normalizeTopicTokens(topicA);
+  const tokensB = normalizeTopicTokens(topicB);
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+  let intersection = 0;
+  for (const t of tokensA) {
+    if (tokensB.has(t)) intersection++;
+  }
+  const union = tokensA.size + tokensB.size - intersection;
+  return union > 0 ? intersection / union : 0;
+}
+
+export function findDuplicateTopic(
+  candidate: string,
+  existingTitles: string[],
+  threshold = 0.55
+): { matchedTitle: string; score: number } | null {
+  let best: { matchedTitle: string; score: number } | null = null;
+  for (const existing of existingTitles) {
+    const score = computeTopicSimilarity(candidate, existing);
+    if (score >= threshold && (!best || score > best.score)) {
+      best = { matchedTitle: existing, score };
+    }
+  }
+  return best;
+}
 
 const SUPPORTED_LANGS: readonly Language[] = ['en', 'fr', 'ar', 'es', 'de', 'nl', 'ru'] as const;
 
@@ -262,26 +362,30 @@ export async function initializeSeoQueue(): Promise<void> {
 export async function getSeoQueueData(): Promise<{
   queries: SeoQueryItem[];
   links: SeoLinkTargetItem[];
+  backlinks: SeoBacklinkOpportunity[];
 }> {
   try {
-    const [queries, links] = await Promise.all([
+    const [queries, links, backlinks] = await Promise.all([
       listCollection<SeoQueryItem>(QUERIES_COLLECTION),
       listCollection<SeoLinkTargetItem>(LINKS_COLLECTION),
+      listCollection<SeoBacklinkOpportunity>(BACKLINKS_COLLECTION),
     ]);
 
     queries.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
     links.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-    return { queries, links };
+    backlinks.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+    return { queries, links, backlinks };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.warn('[SEO Queue] Error listing queue data:', msg);
-    return { queries: [], links: [] };
+    return { queries: [], links: [], backlinks: [] };
   }
 }
 
 export async function addSeoQuery(
   rawQuery: string,
-  lang: Language = 'en'
+  lang: Language = 'en',
+  existingBlogTitles: string[] = []
 ): Promise<{ created: boolean; query?: SeoQueryItem; message: string }> {
   const cleaned = rawQuery.trim();
   if (!cleaned) {
@@ -289,11 +393,23 @@ export async function addSeoQuery(
   }
   const targetLang = normalizeLang(lang);
   const existing = await listCollection<SeoQueryItem>(QUERIES_COLLECTION);
-  const duplicate = existing.find(
-    q => q.lang === targetLang && q.query_string.trim().toLowerCase() === cleaned.toLowerCase()
+  const sameLangQueries = existing.filter(q => q.lang === targetLang);
+  const duplicate = sameLangQueries.find(
+    q => q.query_string.trim().toLowerCase() === cleaned.toLowerCase()
   );
   if (duplicate) {
-    return { created: false, message: 'This keyword already exists in the queue for this language.' };
+    return { created: false, message: 'This exact keyword already exists in the queue for this language.' };
+  }
+
+  const nearConflict = findDuplicateTopic(cleaned, [
+    ...sameLangQueries.map(q => q.query_string),
+    ...existingBlogTitles,
+  ]);
+  if (nearConflict) {
+    return {
+      created: false,
+      message: `Anti-duplication blocked (${Math.round(nearConflict.score * 100)}% overlap with "${nearConflict.matchedTitle}"). Use a distinct device/angle.`,
+    };
   }
 
   const now = new Date().toISOString();
@@ -497,4 +613,116 @@ export async function researchSeoQuery(queryId?: string): Promise<{
     relatedQuestionsCount: relatedQuestions.length,
     message: `Researched "${target.query_string}": ${organicResults.length} competitors & ${relatedQuestions.length} People Also Ask questions saved.`,
   };
+}
+
+function classifyDorkUrl(url: string, title: string, dorkQuery: string): DorkCategory {
+  const combined = `${url} ${title} ${dorkQuery}`.toLowerCase();
+  if (/reddit\.com|quora\.com|forum|thread|community|discourse/.test(combined)) {
+    return 'Forum / Community';
+  }
+  if (/write for us|guest post|contribute|submit article/.test(combined)) {
+    return 'Guest / Resource';
+  }
+  return 'Listicle / Blog';
+}
+
+export async function runGoogleDorkScan(
+  presetKey?: string,
+  customDork?: string
+): Promise<{
+  success: boolean;
+  foundCount: number;
+  insertedCount: number;
+  dorkQuery: string;
+  message: string;
+}> {
+  const apiKey = process.env.SERPAPI_KEY?.trim();
+  if (!apiKey) {
+    return {
+      success: false,
+      foundCount: 0,
+      insertedCount: 0,
+      dorkQuery: '',
+      message: 'SERPAPI_KEY environment variable is missing.',
+    };
+  }
+
+  const preset = presetKey && DORK_PRESETS[presetKey] ? DORK_PRESETS[presetKey] : DORK_PRESETS.listicles;
+  const dorkQuery = customDork?.trim() || preset.dork;
+
+  try {
+    const resp = await axios.get('https://serpapi.com/search', {
+      timeout: 15000,
+      params: {
+        engine: 'google',
+        q: dorkQuery,
+        hl: customDork?.trim() ? 'en' : preset.hl,
+        gl: customDork?.trim() ? 'us' : preset.gl,
+        num: 10,
+        api_key: apiKey,
+      },
+    });
+
+    const organic: Array<{ link?: string; title?: string; snippet?: string }> = Array.isArray(resp.data?.organic_results)
+      ? resp.data.organic_results
+      : [];
+
+    const existing = await listCollection<SeoBacklinkOpportunity>(BACKLINKS_COLLECTION);
+    const existingIds = new Set(existing.map(b => b.id));
+    const now = new Date().toISOString();
+    let insertedCount = 0;
+
+    for (const row of organic) {
+      if (!row.link || row.link.includes('red-stream.store')) continue;
+      let domain = 'unknown';
+      try {
+        domain = new URL(row.link).hostname.replace(/^www\./, '');
+      } catch {
+        continue;
+      }
+      const idHash = crypto.createHash('sha1').update(row.link).digest('hex').slice(0, 16);
+      const id = `bl-${idHash}`;
+      if (!existingIds.has(id)) {
+        insertedCount++;
+        await setDocument(BACKLINKS_COLLECTION, id, {
+          id,
+          url: row.link,
+          domain,
+          title: row.title || domain,
+          snippet: row.snippet || '',
+          dork_query: dorkQuery,
+          category: classifyDorkUrl(row.link, row.title || '', dorkQuery),
+          status: 'new',
+          created_at: now,
+        });
+      }
+    }
+
+    return {
+      success: true,
+      foundCount: organic.length,
+      insertedCount,
+      dorkQuery,
+      message: `Google Dork scan complete: ${organic.length} results parsed, ${insertedCount} new backlink opportunities saved.`,
+    };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return {
+      success: false,
+      foundCount: 0,
+      insertedCount: 0,
+      dorkQuery,
+      message: `SerpAPI Dork scan failed: ${msg}`,
+    };
+  }
+}
+
+export async function updateBacklinkStatus(id: string, status: BacklinkStatus): Promise<void> {
+  if (!id) return;
+  await updateDocument(BACKLINKS_COLLECTION, id, { status });
+}
+
+export async function deleteBacklinkOpportunity(id: string): Promise<void> {
+  if (!id) return;
+  await deleteDocument(BACKLINKS_COLLECTION, id);
 }

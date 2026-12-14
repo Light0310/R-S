@@ -6,7 +6,14 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { executeSearchIntegration, getStoredSeoResults } from '../controllers/seoController';
 import { executeAutoContentGeneration, normalizeLanguage } from '../services/contentGenerator';
 import { getAllBlogPosts, getBlogPostBySlug, updateBlogPost, deleteBlogPost } from '../services/blogStorage';
-import { addSeoQuery, deleteSeoQuery } from '../services/seoQueue';
+import {
+  addSeoQuery,
+  BacklinkStatus,
+  deleteBacklinkOpportunity,
+  deleteSeoQuery,
+  runGoogleDorkScan,
+  updateBacklinkStatus,
+} from '../services/seoQueue';
 import { runScheduledSeoPipeline } from '../utils/cronScheduler';
 
 const router = Router();
@@ -119,7 +126,8 @@ router.post('/add-query', adminAuthMiddleware, async (req: Request, res: Respons
 
   try {
     const targetLang = normalizeLanguage(typeof lang === 'string' ? lang : undefined);
-    const added = await addSeoQuery(searchQuery, targetLang);
+    const existingPosts = await getAllBlogPosts(targetLang, true);
+    const added = await addSeoQuery(searchQuery, targetLang, existingPosts.map(p => p.title));
     if (!added.created) {
       res.status(409).json({ success: false, message: added.message });
       return;
@@ -129,6 +137,51 @@ router.post('/add-query', adminAuthMiddleware, async (req: Request, res: Respons
     const msg = error instanceof Error ? error.message : String(error);
     console.error('[SEO Routes] Error adding query:', msg);
     res.status(500).json({ success: false, message: 'Failed to add query' });
+  }
+});
+
+// POST /dorks-scan - Protected Google Dorks backlink opportunity discovery via SerpAPI
+router.post('/dorks-scan', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const preset = typeof req.body?.preset === 'string' ? req.body.preset : undefined;
+    const customDork = typeof req.body?.customDork === 'string' ? req.body.customDork : undefined;
+    const result = await runGoogleDorkScan(preset, customDork);
+    if (!result.success) {
+      res.status(result.message.includes('missing') ? 400 : 502).json(result);
+      return;
+    }
+    res.json(result);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ success: false, message: msg });
+  }
+});
+
+// PATCH /backlinks/:id - Update outreach status on a discovered backlink target
+router.patch('/backlinks/:id', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const allowed: readonly BacklinkStatus[] = ['new', 'contacted', 'placed', 'ignored'];
+    const rawStatus = req.body?.status;
+    if (!allowed.includes(rawStatus)) {
+      res.status(400).json({ success: false, message: 'Invalid status value' });
+      return;
+    }
+    await updateBacklinkStatus(req.params.id, rawStatus);
+    res.json({ success: true });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ success: false, message: msg });
+  }
+});
+
+// DELETE /backlinks/:id - Delete a discovered backlink target
+router.delete('/backlinks/:id', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    await deleteBacklinkOpportunity(req.params.id);
+    res.json({ success: true });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ success: false, message: msg });
   }
 });
 

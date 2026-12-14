@@ -173,6 +173,10 @@ export function BlogPostRoute() {
     return <Navigate to={`/${currentLang}/blog`} replace />;
   }
 
+  if (activePost.lang !== currentLang) {
+    return <Navigate to={`/${activePost.lang}/blog/${activePost.slug}`} replace />;
+  }
+
   return (
     <BlogPostComponent
       post={activePost}

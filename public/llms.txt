@@ -33,6 +33,13 @@
 - [UFC PPV Championship 4K Stream](https://www.red-stream.store/matches/ufc-mega-championship-live-stream): Watch numbered UFC title fight cards without pay-per-view surcharges.
 - [Liverpool vs Chelsea 4K Stream](https://www.red-stream.store/matches/liverpool-vs-chelsea-stream): Super Sunday clash live from Anfield with anti-buffer technology.
 
+## Device Setup & Engineering Guides
+
+- [Amazon Firestick 4K Max Guide](https://www.red-stream.store/devices/firestick-4k-max): Downloader codes, TiviMate HW decoding, and 60FPS AFR tuning.
+- [Samsung Smart TV (Tizen OS) Guide](https://www.red-stream.store/devices/samsung-smart-tv): Native IBO Player Pro, Hot IPTV & SmartOne configuration.
+- [LG Smart TV (webOS) Guide](https://www.red-stream.store/devices/lg-webos-tv): LG Content Store setup, DNS tuning, and OLED motion optimization.
+- [Apple TV 4K (tvOS) Guide](https://www.red-stream.store/devices/apple-tv-4k): UHF, iPlayTV, Swiptv & Match Frame Rate setup.
+
 ## Regional Country Portals (4K Feeds & Local ISPs)
 
 - [France IPTV Portal](https://www.red-stream.store/iptv-france): Offre IPTV France 4K Canal+, beIN & DAZN sans coupure.
@@ -42,6 +49,9 @@
 - [Spain IPTV Portal](https://www.red-stream.store/iptv-espana): IPTV España 4K LaLiga EA Sports & Movistar+.
 - [Germany IPTV Portal](https://www.red-stream.store/iptv-germany): IPTV Deutschland 4K Bundesliga & Sky Sport.
 - [Netherlands IPTV Portal](https://www.red-stream.store/iptv-netherlands): IPTV Nederland 4K Eredivisie, ESPN & Viaplay.
+- [Canada IPTV Portal](https://www.red-stream.store/iptv-canada): Canada 4K NHL, TSN, Sportsnet & RDS in English & French.
+- [Italy IPTV Portal](https://www.red-stream.store/iptv-italia): Italia 4K Serie A, Sky Sport & DAZN senza blocchi.
+- [USA IPTV Portal](https://www.red-stream.store/iptv-usa): USA 4K NFL RedZone, NBA, UFC PPV & local networks.
 
 ## Multilingual Portals
 

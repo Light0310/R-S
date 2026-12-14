@@ -48,6 +48,7 @@ export const getStoredSeoResults = async (_req: Request, res: Response): Promise
       message: 'Failed to fetch stored SEO results',
       links: [],
       queries: [],
+      backlinks: [],
     });
   }
 };

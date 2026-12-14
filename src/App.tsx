@@ -3,13 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, lazy, Suspense } from 'react';
+import { useEffect, lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation, useNavigate, useParams, Outlet } from 'react-router-dom';
 import { Language } from './types';
 import { CheckoutProvider, useCheckout } from './context/CheckoutContext';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
 import CheckoutModal from './components/CheckoutModal';
+import { COUNTRIES_DATA } from './data/geoCountries';
+import { DEVICE_SLUGS } from './data/deviceGuides';
+import { resolveStaticRouteSeo } from './utils/schemaBuilder';
+import { applySeoHead } from './utils/seoHead';
 
 // Eager Home for fast initial render
 import Home from './components/Home';
@@ -20,12 +24,11 @@ const HtmlSitemap = lazy(() => import('./pages/HtmlSitemap'));
 const BlogListRoute = lazy(() => import('./pages/BlogRoutes').then(m => ({ default: m.BlogListRoute })));
 const BlogPostRoute = lazy(() => import('./pages/BlogRoutes').then(m => ({ default: m.BlogPostRoute })));
 const GeoLandingPage = lazy(() => import('./components/GeoLandingPage'));
+const DeviceLandingPage = lazy(() => import('./components/DeviceLandingPage'));
 const LiveSportsHub = lazy(() => import('./pages/LiveSportsHub'));
 const MatchLandingPage = lazy(() => import('./components/MatchLandingPage'));
 const FloatingActionHub = lazy(() => import('./components/FloatingActionHub'));
 const SocialProofWidget = lazy(() => import('./components/SocialProofWidget'));
-
-import { COUNTRIES_DATA } from './data/geoCountries';
 
 const validLanguages: Language[] = ['en', 'ar', 'es', 'nl', 'fr', 'ru', 'de'];
 const geoCountrySlugs = Object.keys(COUNTRIES_DATA);
@@ -67,8 +70,13 @@ function MainLayout() {
 
 function HomeRoute() {
   const { lang } = useParams<{ lang: string }>();
+  const location = useLocation();
   const currentLang = (validLanguages.includes(lang as Language) ? lang : 'en') as Language;
   const navigate = useNavigate();
+
+  if (lang === 'en' && location.pathname.startsWith('/en')) {
+    return <Navigate to="/" replace />;
+  }
 
   const changeLanguage = (newLang: Language) => {
     navigate(newLang === 'en' ? '/' : `/${newLang}/home`);
@@ -88,55 +96,13 @@ function LangManager({ children }: { children: React.ReactNode }) {
   }, [currentLang, setCurrentLang]);
 
   useEffect(() => {
-    const dir = currentLang === 'ar' ? 'rtl' : 'ltr';
-    document.documentElement.dir = dir;
-    document.documentElement.lang = currentLang;
-
-    document.querySelectorAll('link[rel="canonical"], link[rel="alternate"][hreflang]').forEach(el => el.remove());
-
-    const baseUrl = 'https://www.red-stream.store';
-    let normalizedPath = location.pathname;
-    if (normalizedPath === '/en/home' || normalizedPath === '/en' || normalizedPath === '/en/') {
-      normalizedPath = '/';
-    } else if (normalizedPath.endsWith('/') && normalizedPath.length > 1) {
-      normalizedPath = normalizedPath.slice(0, -1);
+    const seo = resolveStaticRouteSeo(location.pathname);
+    if (seo) {
+      applySeoHead(seo);
+    } else {
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+      document.documentElement.lang = currentLang;
     }
-
-    const canonicalLink = document.createElement('link');
-    canonicalLink.setAttribute('rel', 'canonical');
-    canonicalLink.setAttribute('href', `${baseUrl}${normalizedPath}`);
-    document.head.appendChild(canonicalLink);
-
-    let ogUrlTag = document.querySelector('meta[property="og:url"]');
-    if (!ogUrlTag) {
-      ogUrlTag = document.createElement('meta');
-      ogUrlTag.setAttribute('property', 'og:url');
-      document.head.appendChild(ogUrlTag);
-    }
-    ogUrlTag.setAttribute('content', `${baseUrl}${normalizedPath}`);
-
-    validLanguages.forEach(l => {
-      const alternateLink = document.createElement('link');
-      alternateLink.setAttribute('rel', 'alternate');
-      alternateLink.setAttribute('hreflang', l);
-
-      let newPath = '';
-      if (normalizedPath === '/') {
-        newPath = l === 'en' ? '/' : `/${l}/home`;
-      } else {
-        newPath = location.pathname.replace(/^\/[^\/]+/, `/${l}`);
-      }
-
-      alternateLink.setAttribute('href', `${baseUrl}${newPath}`);
-      document.head.appendChild(alternateLink);
-    });
-
-    const xDefault = document.createElement('link');
-    xDefault.setAttribute('rel', 'alternate');
-    xDefault.setAttribute('hreflang', 'x-default');
-    const xDefaultPath = normalizedPath === '/' ? '/' : location.pathname.replace(/^\/[^\/]+/, '/en');
-    xDefault.setAttribute('href', `${baseUrl}${xDefaultPath}`);
-    document.head.appendChild(xDefault);
   }, [currentLang, location.pathname]);
 
   return (
@@ -203,6 +169,25 @@ export default function App() {
               element={
                 <Suspense fallback={<div className="min-h-screen bg-[#060608]" />}>
                   <GeoLandingPage />
+                </Suspense>
+              }
+            />
+            {DEVICE_SLUGS.map(slug => (
+              <Route
+                key={`dev-${slug}`}
+                path={`/devices/${slug}`}
+                element={
+                  <Suspense fallback={<div className="min-h-screen bg-[#060608]" />}>
+                    <DeviceLandingPage deviceSlug={slug} />
+                  </Suspense>
+                }
+              />
+            ))}
+            <Route
+              path="/devices/:slug"
+              element={
+                <Suspense fallback={<div className="min-h-screen bg-[#060608]" />}>
+                  <DeviceLandingPage />
                 </Suspense>
               }
             />

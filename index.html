@@ -54,8 +54,8 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@700;800;900&display=swap">
   </noscript>
 
-  <!-- Structured Data Graph -->
-  <script type="application/ld+json">
+  <!-- Base Structured Data Graph (dynamically replaced in-place per route by SSR & client seoHead) -->
+  <script id="redstream-schema" type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@graph": [
@@ -63,124 +63,14 @@
         "@type": "WebSite",
         "@id": "https://www.red-stream.store/#website",
         "url": "https://www.red-stream.store",
-        "name": "RedStream™ Official",
-        "alternateName": ["RedStream Sports", "RedStream App", "RedStreams", "Red Stream Live"],
-        "description": "Official RedStream streaming platform for live sports, 4K football, UFC, premium TV channels and VOD.",
-        "potentialAction": {
-          "@type": "SearchAction",
-          "target": {
-            "@type": "EntryPoint",
-            "urlTemplate": "https://www.red-stream.store/en/blog?s={search_term_string}"
-          },
-          "query-input": "required name=search_term_string"
-        }
+        "name": "RedStream™ Official"
       },
       {
         "@type": "Organization",
         "@id": "https://www.red-stream.store/#organization",
         "name": "RedStream™",
-        "alternateName": "RedStream Official",
         "url": "https://www.red-stream.store",
-        "logo": "https://www.red-stream.store/android-chrome-512x512.png",
-        "image": "https://www.red-stream.store/whatsapp_order_preview.png",
-        "description": "RedStream Official Streaming Service - Ultra HD 4K live sports, 20,000+ channels and 60,000+ movies with zero buffering Anti-Freeze 9.0 servers.",
-        "contactPoint": {
-          "@type": "ContactPoint",
-          "contactType": "Customer Support",
-          "telephone": "+212694843943",
-          "url": "https://wa.me/212694843943",
-          "availableLanguage": ["English", "French", "Spanish", "Arabic", "German", "Dutch", "Russian"]
-        },
-        "sameAs": [
-          "https://www.trustpilot.com/review/red-stream.store"
-        ]
-      },
-      {
-        "@type": "Product",
-        "@id": "https://www.red-stream.store/#product",
-        "name": "RedStream™ Official 4K Streaming Subscription",
-        "description": "Official RedStream 4K subscription featuring Anti-Freeze 9.0 servers, 20,000+ live premium TV channels, 60,000+ VOD movies and live sports coverage with zero buffering.",
-        "image": "https://www.red-stream.store/whatsapp_order_preview.png",
-        "sku": "REDSTREAM-4K-VIP",
-        "brand": {
-          "@type": "Brand",
-          "name": "RedStream™"
-        },
-        "offers": {
-          "@type": "AggregateOffer",
-          "url": "https://www.red-stream.store/#pricing",
-          "priceCurrency": "EUR",
-          "lowPrice": "12.00",
-          "highPrice": "49.00",
-          "offerCount": "3",
-          "offers": [
-            {
-              "@type": "Offer",
-              "name": "1 Month Premium Plan",
-              "price": "12.00",
-              "priceCurrency": "EUR",
-              "availability": "https://schema.org/InStock",
-              "priceValidUntil": "2027-12-31",
-              "url": "https://www.red-stream.store/#plan-1month"
-            },
-            {
-              "@type": "Offer",
-              "name": "6 Months Premium Plan",
-              "price": "39.00",
-              "priceCurrency": "EUR",
-              "availability": "https://schema.org/InStock",
-              "priceValidUntil": "2027-12-31",
-              "url": "https://www.red-stream.store/#plan-6months"
-            },
-            {
-              "@type": "Offer",
-              "name": "12 Months VIP Plan (Best Value)",
-              "price": "49.00",
-              "priceCurrency": "EUR",
-              "availability": "https://schema.org/InStock",
-              "priceValidUntil": "2027-12-31",
-              "url": "https://www.red-stream.store/#plan-12months"
-            }
-          ]
-        },
-        "aggregateRating": {
-          "@type": "AggregateRating",
-          "ratingValue": "4.9",
-          "ratingCount": "284",
-          "reviewCount": "284",
-          "bestRating": "5",
-          "worstRating": "1"
-        }
-      },
-      {
-        "@type": "FAQPage",
-        "@id": "https://www.red-stream.store/#faq",
-        "mainEntity": [
-          {
-            "@type": "Question",
-            "name": "What is RedStream and how do I watch live sports without buffering?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "RedStream is a 4K streaming platform powered by Anti-Freeze 9.0 load-balanced servers giving instant access to 20,000+ live channels including Premier League, Champions League, UFC, Formula 1, and NBA in 4K and Full HD."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Which devices and Smart TVs are supported by RedStream?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "RedStream is compatible with Samsung Smart TV (Tizen), LG Smart TV (WebOS), Android TV, Amazon Firestick, Apple TV, MAG boxes, iOS, Android smartphones, and Windows/Mac PCs."
-            }
-          },
-          {
-            "@type": "Question",
-            "name": "Can I get a trial to test live match streams before buying?",
-            "acceptedAnswer": {
-              "@type": "Answer",
-              "text": "Yes! RedStream offers an instant 24-Hour VIP Test Pass so you can verify 4K live sports streams and server stability before choosing a monthly or annual plan."
-            }
-          }
-        ]
+        "logo": "https://www.red-stream.store/android-chrome-512x512.png"
       }
     ]
   }

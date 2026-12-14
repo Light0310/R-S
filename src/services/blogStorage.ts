@@ -306,8 +306,7 @@ export async function getAllBlogPosts(filterLang: string = 'en', includeDrafts: 
 export async function getBlogPostBySlug(slug: string, lang?: string, includeDrafts: boolean = false): Promise<BlogPostItem | null> {
   const all = await getAllBlogPosts(lang || 'all', includeDrafts);
   if (lang) {
-    const exact = all.find(p => p.slug === slug && (p.lang || 'en') === lang);
-    if (exact) return exact;
+    return all.find(p => p.slug === slug && (p.lang || 'en') === lang) || null;
   }
   return all.find(p => p.slug === slug) || null;
 }

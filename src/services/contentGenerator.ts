@@ -2,6 +2,7 @@ import { generateSvgThumbnail } from './imageGenerator';
 import { GoogleGenAI, Type } from '@google/genai';
 import { saveBlogPost, getAllBlogPosts, BlogPostItem } from './blogStorage';
 import {
+  findDuplicateTopic,
   getNextQueueQuery,
   getSnippetsForQueryId,
   markSeoQueryStatus,
@@ -307,6 +308,7 @@ ${archetype.instruction}
 Strict Guidelines:
 1. Voice & Clarity: Write like a real engineer speaking natively in ${langMeta.name} to a reader. Ban generic filler openings and ban robotic transitions.
 2. Uniqueness & Depth: Write 850-1200 words with concrete settings, real device model behavior (Firestick 4K Max, Samsung Tizen, LG webOS, Apple TV 4K), Markdown tables or checklists, and a concise 3-4 item FAQ section at the end.
+   - Format every FAQ question as a \`### Question?\` Markdown subheading (ending with \`?\` or \`؟\`) followed immediately by its answer paragraph so structured FAQ schemas extract cleanly.
 3. Internal Links (include 1-2 blog links + 1 hub/regional page naturally inside the article body):${recentArticlesContext || '\nNone'}
 Hub & Regional Landing Pages:
 ${funnelLinksContext}${paaContext}
@@ -565,6 +567,16 @@ export async function executeAutoContentGeneration(
 
     if (!targetQuery) {
       targetQuery = await generateUniqueSeoTopic(existingTitles, targetLang);
+      const conflict = findDuplicateTopic(targetQuery, existingTitles, 0.55);
+      if (conflict) {
+        console.warn(
+          `[Content Generator] Anti-duplication check triggered (${Math.round(conflict.score * 100)}% overlap with "${conflict.matchedTitle}"). Re-rolling unique angle...`
+        );
+        targetQuery = await generateUniqueSeoTopic(
+          [...existingTitles, targetQuery, `NOT similar to: ${conflict.matchedTitle}`],
+          targetLang
+        );
+      }
       console.log(`[Content Generator] Generated unique SEO topic (${targetLang}):`, targetQuery);
     } else {
       console.log(`[Content Generator] Sanitizing query (${targetLang}): "${targetQuery}"`);

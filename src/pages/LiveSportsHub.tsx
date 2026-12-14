@@ -17,57 +17,18 @@ import {
   Globe2
 } from 'lucide-react';
 import DownloaderCodes from '../components/DownloaderCodes';
+import { resolveStaticRouteSeo } from '../utils/schemaBuilder';
+import { applySeoHead } from '../utils/seoHead';
 
 export default function LiveSportsHub() {
   const [selectedSport, setSelectedSport] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   useEffect(() => {
-    document.title = 'Live Sports & Match Broadcasts 4K UHD — RedStream™ IPTV';
-    
-    let metaDesc = document.querySelector('meta[name="description"]');
-    if (!metaDesc) {
-      metaDesc = document.createElement('meta');
-      metaDesc.setAttribute('name', 'description');
-      document.head.appendChild(metaDesc);
+    const seo = resolveStaticRouteSeo('/matches');
+    if (seo) {
+      applySeoHead(seo);
     }
-    metaDesc.setAttribute('content', 'Stream upcoming European football, UEFA Champions League, Premier League, La Liga, and UFC fights in 4K 60FPS without freezing. Live feeds on beIN, Canal+, TNT, DAZN.');
-
-    // JSON-LD CollectionPage Schema
-    const schemaScriptId = 'sports-hub-schema-jsonld';
-    const existingScript = document.getElementById(schemaScriptId);
-    if (existingScript) existingScript.remove();
-
-    const schemaData = {
-      "@context": "https://schema.org",
-      "@type": "CollectionPage",
-      "@id": "https://www.red-stream.store/matches#collection",
-      "name": "Live Sports 4K Match Schedule & IPTV Streams",
-      "description": "Comprehensive schedule of upcoming European football derbies, Champions League, Premier League, and UFC PPV broadcasts in 4K UHD.",
-      "url": "https://www.red-stream.store/matches",
-      "hasPart": LIVE_MATCHES.map(match => ({
-        "@type": "SportsEvent",
-        "name": match.title,
-        "url": `https://www.red-stream.store/matches/${match.slug}`,
-        "startDate": match.kickoffTime,
-        "sport": match.sport,
-        "location": {
-          "@type": "Place",
-          "name": match.venue
-        }
-      }))
-    };
-
-    const script = document.createElement('script');
-    script.id = schemaScriptId;
-    script.type = 'application/ld+json';
-    script.text = JSON.stringify(schemaData);
-    document.head.appendChild(script);
-
-    return () => {
-      const toClean = document.getElementById(schemaScriptId);
-      if (toClean) toClean.remove();
-    };
   }, []);
 
   const sportsList = ['All', 'Football', 'MMA'];

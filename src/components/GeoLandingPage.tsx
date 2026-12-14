@@ -19,6 +19,8 @@ import {
 import DownloaderCodes from './DownloaderCodes';
 import PricingSection from './sections/PricingSection';
 import { useCheckout } from '../context/CheckoutContext';
+import { resolveStaticRouteSeo } from '../utils/schemaBuilder';
+import { applySeoHead } from '../utils/seoHead';
 
 export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }) {
   const { country } = useParams<{ country: string }>();
@@ -30,84 +32,10 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
 
   useEffect(() => {
     if (config) {
-      document.title = config.metaTitle;
-      
-      let metaDesc = document.querySelector('meta[name="description"]');
-      if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.setAttribute('name', 'description');
-        document.head.appendChild(metaDesc);
+      const seo = resolveStaticRouteSeo(`/iptv-${config.slug}`);
+      if (seo) {
+        applySeoHead(seo);
       }
-      metaDesc.setAttribute('content', config.metaDesc);
-
-      // JSON-LD Localized Schema Injection
-      const schemaScriptId = 'geo-schema-jsonld';
-      const existingScript = document.getElementById(schemaScriptId);
-      if (existingScript) existingScript.remove();
-
-      const schemaData = {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "Product",
-            "@id": `https://www.red-stream.store/iptv-${config.slug}#product`,
-            "name": `RedStream™ Premium IPTV ${config.name}`,
-            "description": config.metaDesc,
-            "image": "https://www.red-stream.store/ultimate_iptv_setup_guide.svg",
-            "brand": {
-              "@type": "Brand",
-              "name": "RedStream™"
-            },
-            "offers": {
-              "@type": "AggregateOffer",
-              "priceCurrency": config.currency,
-              "lowPrice": "1.99",
-              "highPrice": "49.00",
-              "offerCount": "4",
-              "availability": "https://schema.org/InStock"
-            },
-            "aggregateRating": {
-              "@type": "AggregateRating",
-              "ratingValue": "4.9",
-              "bestRating": "5",
-              "ratingCount": "284"
-            }
-          },
-          {
-            "@type": "Service",
-            "name": `4K Streaming & IPTV Subscription in ${config.name}`,
-            "provider": {
-              "@type": "Organization",
-              "name": "RedStream™ IPTV"
-            },
-            "areaServed": {
-              "@type": "Country",
-              "name": config.name
-            },
-            "hasOfferCatalog": {
-              "@type": "OfferCatalog",
-              "name": `${config.name} Streaming Packages`,
-              "itemListElement": [
-                {
-                  "@type": "Offer",
-                  "itemOffered": {
-                    "@type": "Service",
-                    "name": "12 Months VIP 4K Pass"
-                  },
-                  "price": "49.00",
-                  "priceCurrency": config.currency
-                }
-              ]
-            }
-          }
-        ]
-      };
-
-      const script = document.createElement('script');
-      script.id = schemaScriptId;
-      script.type = 'application/ld+json';
-      script.innerHTML = JSON.stringify(schemaData);
-      document.head.appendChild(script);
     }
   }, [config]);
 

@@ -50,6 +50,26 @@ interface SearchQuery {
   last_error?: string;
 }
 
+interface BacklinkOpportunity {
+  id: string;
+  url: string;
+  domain: string;
+  title: string;
+  snippet: string;
+  dork_query: string;
+  category: string;
+  status: 'new' | 'contacted' | 'placed' | 'ignored';
+  created_at: string;
+}
+
+const ADMIN_DORK_PRESETS = [
+  { key: 'listicles', label: 'Tech Listicles' },
+  { key: 'forums', label: 'Reddit & Forums' },
+  { key: 'comparisons', label: 'Cord-Cutting Guides' },
+  { key: 'french_hubs', label: 'FR Forums & Guides' },
+  { key: 'guest_resources', label: 'Guest Post Pages' },
+] as const;
+
 export default function SecretSeoAdmin() {
   const [adminToken, setAdminToken] = useState(() => {
     return localStorage.getItem('redstream_admin_token') || '';
@@ -71,8 +91,13 @@ export default function SecretSeoAdmin() {
   const [dataError, setDataError] = useState('');
   const [links, setLinks] = useState<LinkTarget[]>([]);
   const [queries, setQueries] = useState<SearchQuery[]>([]);
+  const [backlinks, setBacklinks] = useState<BacklinkOpportunity[]>([]);
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
   const [generationLoading, setGenerationLoading] = useState(false);
+
+  // Google Dorks Scanner States
+  const [customDork, setCustomDork] = useState('');
+  const [dorkLoading, setDorkLoading] = useState(false);
 
   // Custom AI Topic, Language & Status Controls
   const [customTopic, setCustomTopic] = useState('');
@@ -85,7 +110,7 @@ export default function SecretSeoAdmin() {
   const [addQueryLoading, setAddQueryLoading] = useState(false);
 
   // Tab control
-  const [activeTab, setActiveTab] = useState<'articles' | 'queries' | 'links'>('articles');
+  const [activeTab, setActiveTab] = useState<'articles' | 'queries' | 'links' | 'backlinks'>('articles');
   const [queryFilter, setQueryFilter] = useState<string>('all');
   const [blogSearch, setBlogSearch] = useState('');
   const [blogLangFilter, setBlogLangFilter] = useState<'all' | Language>('all');
@@ -256,6 +281,7 @@ export default function SecretSeoAdmin() {
         const data = await resultsResponse.json();
         setLinks(data.links || []);
         setQueries(data.queries || []);
+        setBacklinks(data.backlinks || []);
       }
 
       // 2. Fetch all published + draft blog posts across all languages
@@ -523,6 +549,73 @@ export default function SecretSeoAdmin() {
       setMessage(error.message || 'An error occurred while adding the query.');
     } finally {
       setAddQueryLoading(false);
+    }
+  };
+
+  // Google Dorks Backlink Scan
+  const handleRunDorkScan = async (presetKey?: string, overrideDork?: string) => {
+    setDorkLoading(true);
+    setStatus('idle');
+    setMessage('');
+    try {
+      const response = await fetch(apiUrl('/api/seo/dorks-scan'), {
+        credentials: 'include',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken,
+        },
+        body: JSON.stringify({
+          preset: presetKey,
+          customDork: overrideDork?.trim() || undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Dork scan failed');
+      setStatus('success');
+      setMessage(data.message);
+      fetchSeoData();
+    } catch (err: any) {
+      setStatus('error');
+      setMessage(err.message || 'Failed to run Google Dork scan.');
+    } finally {
+      setDorkLoading(false);
+    }
+  };
+
+  const handleUpdateBacklinkStatus = async (id: string, nextStatus: BacklinkOpportunity['status']) => {
+    try {
+      const res = await fetch(apiUrl(`/api/seo/backlinks/${encodeURIComponent(id)}`), {
+        credentials: 'include',
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        setBacklinks(prev => prev.map(b => (b.id === id ? { ...b, status: nextStatus } : b)));
+      }
+    } catch (err) {
+      console.error('[Admin] Backlink status error:', err);
+    }
+  };
+
+  const handleDeleteBacklink = async (id: string) => {
+    try {
+      const res = await fetch(apiUrl(`/api/seo/backlinks/${encodeURIComponent(id)}`), {
+        credentials: 'include',
+        method: 'DELETE',
+        headers: {
+          'x-admin-token': adminToken,
+        },
+      });
+      if (res.ok) {
+        setBacklinks(prev => prev.filter(b => b.id !== id));
+      }
+    } catch (err) {
+      console.error('[Admin] Delete backlink error:', err);
     }
   };
 
@@ -964,7 +1057,18 @@ export default function SecretSeoAdmin() {
                   }`}
                 >
                   <Database size={14} />
-                  Link Targets ({links.length})
+                  SERP Insights ({links.length})
+                </button>
+                <button
+                  onClick={() => setActiveTab('backlinks')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                    activeTab === 'backlinks'
+                      ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
+                      : 'text-gray-400 hover:text-white bg-white/5 hover:bg-white/10'
+                  }`}
+                >
+                  <Globe size={14} />
+                  Backlink Dorks ({backlinks.length})
                 </button>
               </div>
 
@@ -1322,6 +1426,124 @@ export default function SecretSeoAdmin() {
                             ))}
                           </div>
                         )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 4: BACKLINK DORKS FINDER */}
+            {activeTab === 'backlinks' && (
+              <div className="space-y-6">
+                <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-6 space-y-4">
+                  <div>
+                    <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wide flex items-center gap-2">
+                      <Globe size={15} className="text-[#FF1E27]" />
+                      Google Dorks &amp; Backlink Discovery (SerpAPI)
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Discover high-authority roundup listicles, Reddit/forum discussions, and guest post hubs to earn clean, niche-relevant backlinks.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {ADMIN_DORK_PRESETS.map(preset => (
+                      <button
+                        key={preset.key}
+                        type="button"
+                        onClick={() => handleRunDorkScan(preset.key)}
+                        disabled={dorkLoading}
+                        className="flex items-center gap-1.5 text-xs bg-white/5 hover:bg-[#FF1E27]/15 text-gray-200 hover:text-white px-3 py-2 rounded-xl border border-white/10 hover:border-[#FF1E27]/40 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Search size={12} className="text-[#FF1E27]" />
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={customDork}
+                      onChange={e => setCustomDork(e.target.value)}
+                      placeholder='Custom Dork e.g. ("best streaming apps" OR "tivimate") "write for us"'
+                      className="flex-1 px-4 py-2.5 bg-white/5 border border-white/10 rounded-xl focus:border-[#FF1E27]/50 outline-none text-xs text-white font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRunDorkScan(undefined, customDork)}
+                      disabled={dorkLoading || !customDork.trim()}
+                      className="flex items-center justify-center gap-1.5 px-5 py-2.5 bg-[#FF1E27] hover:bg-[#e0141d] text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                      {dorkLoading ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
+                      Run Custom Dork
+                    </button>
+                  </div>
+                </div>
+
+                {backlinks.length === 0 ? (
+                  <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl p-12 text-center text-gray-500">
+                    <Globe className="w-8 h-8 mx-auto mb-3 text-gray-600" />
+                    <h4 className="text-sm font-semibold">No backlink opportunities scanned yet</h4>
+                    <p className="text-xs text-gray-600 mt-1">
+                      Click any preset above (such as &ldquo;Tech Listicles&rdquo; or &ldquo;Reddit &amp; Forums&rdquo;) to scan Google via SerpAPI.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3">
+                    {backlinks.map(item => (
+                      <div
+                        key={item.id}
+                        className="bg-[#0f0f0f] border border-white/5 hover:border-white/15 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                      >
+                        <div className="space-y-1.5 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-bold uppercase bg-white/5 border border-white/10 text-gray-300 px-2 py-0.5 rounded">
+                              {item.domain}
+                            </span>
+                            <span className="text-[10px] font-bold uppercase bg-blue-500/10 border border-blue-500/20 text-blue-300 px-2 py-0.5 rounded">
+                              {item.category}
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-bold text-white leading-snug">
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-[#FF1E27] transition-colors inline-flex items-center gap-1.5"
+                            >
+                              {item.title}
+                              <ExternalLink size={13} className="shrink-0 text-gray-500" />
+                            </a>
+                          </h4>
+                          {item.snippet && <p className="text-xs text-gray-400 leading-relaxed">{item.snippet}</p>}
+                          <p className="text-[10px] font-mono text-gray-600 break-all">{item.url}</p>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <select
+                            aria-label="Backlink outreach status"
+                            value={item.status}
+                            onChange={e =>
+                              handleUpdateBacklinkStatus(item.id, e.target.value as BacklinkOpportunity['status'])
+                            }
+                            className="bg-[#0a0a0a] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
+                          >
+                            <option value="new">New</option>
+                            <option value="contacted">Contacted</option>
+                            <option value="placed">Backlink Placed</option>
+                            <option value="ignored">Ignored</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBacklink(item.id)}
+                            className="p-2 text-gray-500 hover:text-red-400 bg-white/5 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                            aria-label="Delete backlink target"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

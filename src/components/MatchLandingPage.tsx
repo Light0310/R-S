@@ -26,6 +26,8 @@ import {
 } from 'lucide-react';
 import DownloaderCodes from './DownloaderCodes';
 import { useCheckout } from '../context/CheckoutContext';
+import { getUpcomingKickoffWindow, resolveStaticRouteSeo } from '../utils/schemaBuilder';
+import { applySeoHead } from '../utils/seoHead';
 
 export default function MatchLandingPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -43,17 +45,12 @@ export default function MatchLandingPage() {
   useEffect(() => {
     if (!match) return;
 
-    // Calculate countdown or simulate lively pre-match timer
-    const targetDate = new Date(match.kickoffTime).getTime();
-    
+    const { startDate } = getUpcomingKickoffWindow(match.kickoffTime);
+    const targetDate = new Date(startDate).getTime();
+
     const updateCountdown = () => {
       const now = new Date().getTime();
-      let diff = targetDate - now;
-
-      // If past date in demo, keep an exciting near-term countdown
-      if (diff <= 0) {
-        diff = 1000 * 60 * 60 * 3 + 1000 * 60 * 18; // 3 hours 18 mins
-      }
+      const diff = Math.max(0, targetDate - now);
 
       const days = Math.floor(diff / (1000 * 60 * 60 * 24));
       const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -70,114 +67,10 @@ export default function MatchLandingPage() {
 
   useEffect(() => {
     if (match) {
-      document.title = match.metaTitle;
-      
-      let metaDesc = document.querySelector('meta[name="description"]');
-      if (!metaDesc) {
-        metaDesc = document.createElement('meta');
-        metaDesc.setAttribute('name', 'description');
-        document.head.appendChild(metaDesc);
+      const seo = resolveStaticRouteSeo(`/matches/${match.slug}`);
+      if (seo) {
+        applySeoHead(seo);
       }
-      metaDesc.setAttribute('content', match.metaDesc);
-
-      // JSON-LD SportsEvent Schema Injection
-      const schemaScriptId = 'match-schema-jsonld';
-      const existingScript = document.getElementById(schemaScriptId);
-      if (existingScript) existingScript.remove();
-
-      const schemaData = {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "SportsEvent",
-            "@id": `https://www.red-stream.store/matches/${match.slug}#event`,
-            "name": match.title,
-            "description": match.subheadline,
-            "sport": match.sport,
-            "startDate": match.kickoffTime,
-            "location": {
-              "@type": "Place",
-              "name": match.venue,
-              "address": {
-                "@type": "PostalAddress",
-                "addressLocality": match.city
-              }
-            },
-            "competitor": [
-              {
-                "@type": "SportsTeam",
-                "name": match.teamA.name
-              },
-              {
-                "@type": "SportsTeam",
-                "name": match.teamB.name
-              }
-            ],
-            "broadcastOfEvent": {
-              "@type": "BroadcastEvent",
-              "name": `${match.title} 4K Live Broadcast`,
-              "isLiveBroadcast": true,
-              "videoFormat": "UltraHighDefinition",
-              "broadcastFrequency": "60 FPS UHD"
-            },
-            "offers": {
-              "@type": "Offer",
-              "url": `https://www.red-stream.store/matches/${match.slug}`,
-              "price": "1.99",
-              "priceCurrency": "USD",
-              "availability": "https://schema.org/InStock",
-              "name": "24h VIP Match Pass",
-              "description": "Instant anti-buffer 4K stream access for this live fixture."
-            }
-          },
-          {
-            "@type": "FAQPage",
-            "@id": `https://www.red-stream.store/matches/${match.slug}#faq`,
-            "mainEntity": match.faqs.map(faq => ({
-              "@type": "Question",
-              "name": faq.question,
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": faq.answer
-              }
-            }))
-          },
-          {
-            "@type": "BreadcrumbList",
-            "itemListElement": [
-              {
-                "@type": "ListItem",
-                "position": 1,
-                "name": "Home",
-                "item": "https://www.red-stream.store/"
-              },
-              {
-                "@type": "ListItem",
-                "position": 2,
-                "name": "Live Sports & Matches",
-                "item": "https://www.red-stream.store/matches"
-              },
-              {
-                "@type": "ListItem",
-                "position": 3,
-                "name": match.title,
-                "item": `https://www.red-stream.store/matches/${match.slug}`
-              }
-            ]
-          }
-        ]
-      };
-
-      const script = document.createElement('script');
-      script.id = schemaScriptId;
-      script.type = 'application/ld+json';
-      script.text = JSON.stringify(schemaData);
-      document.head.appendChild(script);
-
-      return () => {
-        const toClean = document.getElementById(schemaScriptId);
-        if (toClean) toClean.remove();
-      };
     }
   }, [match]);
 
