@@ -81,6 +81,9 @@ async function startServer() {
         const code = req.path.replace(/\//g, '');
         return res.redirect(301, `/${code}/home`);
       }
+      if (req.path === '/en/blog/iptv-buffering-fix-free' || req.path === '/en/blog/iptv-buffering-fix-free/') {
+        return res.redirect(301, '/en/blog/how-to-fix-iptv-buffering-freezing-in-2026');
+      }
       if (req.path.length > 1 && req.path.endsWith('/')) {
         const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
         return res.redirect(301, `${req.path.slice(0, -1)}${qs}`);

@@ -169,6 +169,10 @@ export function BlogPostRoute() {
     );
   }
 
+  if (currentLang === 'en' && slug === 'iptv-buffering-fix-free') {
+    return <Navigate to="/en/blog/how-to-fix-iptv-buffering-freezing-in-2026" replace />;
+  }
+
   if (!activePost) {
     return <Navigate to={`/${currentLang}/blog`} replace />;
   }

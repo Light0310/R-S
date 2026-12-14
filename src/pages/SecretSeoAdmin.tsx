@@ -1131,7 +1131,8 @@ export default function SecretSeoAdmin() {
                       const isDraft = post.status === 'draft';
                       const isThinContent =
                         (post.content || '').trim().length < 900 ||
-                        ((post.title || '').startsWith('How to Optimize ') && (post.content || '').includes('The Complete 2026 Guide'));
+                        (post.title || '').startsWith('How to Optimize ') ||
+                        (post.content || '').includes('Streaming entertainment has undergone a massive evolution');
                       return (
                       <div 
                         key={`${postLang}-${post.id || post.slug}`} 
