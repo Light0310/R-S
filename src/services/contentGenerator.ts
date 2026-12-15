@@ -1,6 +1,6 @@
 import { generateSvgThumbnail } from './imageGenerator';
 import { GoogleGenAI, Type } from '@google/genai';
-import { saveBlogPost, getAllBlogPosts, BlogPostItem } from './blogStorage';
+import { saveBlogPost, updateBlogPost, getAllBlogPosts, BlogPostItem } from './blogStorage';
 import {
   findDuplicateTopic,
   getNextQueueQuery,
@@ -177,6 +177,105 @@ interface Snippet {
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
+export const DEFAULT_GEMINI_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.6-flash',
+  'gemini-2.5-flash',
+] as const;
+
+export function resolveGeminiModelCandidates(preferredModel?: string): string[] {
+  const rawList = [
+    preferredModel?.trim(),
+    process.env.GEMINI_MODEL?.trim(),
+    ...DEFAULT_GEMINI_MODELS,
+  ].filter((m): m is string => Boolean(m && m.length > 0));
+  return Array.from(new Set(rawList));
+}
+
+function createGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function isNonRetryableGeminiAuthError(msg: string): boolean {
+  return (
+    msg.includes('API_KEY_INVALID') ||
+    msg.includes('API key not valid') ||
+    msg.includes('PERMISSION_DENIED') ||
+    msg.includes('"code":401') ||
+    msg.includes('"code":403') ||
+    (msg.includes('"code":400') && !msg.includes('NOT_FOUND'))
+  );
+}
+
+function isModelUnavailableError(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return (
+    msg.includes('"code":404') ||
+    msg.includes('NOT_FOUND') ||
+    lower.includes('no longer available') ||
+    lower.includes('is not found') ||
+    lower.includes('not supported for generatecontent')
+  );
+}
+
+async function generateContentWithModelFallback(
+  ai: GoogleGenAI,
+  params: {
+    contents: string;
+    config?: Record<string, unknown>;
+    preferredModel?: string;
+    retriesOnTransient?: number;
+  }
+): Promise<{ text: string; modelUsed: string }> {
+  const candidates = resolveGeminiModelCandidates(params.preferredModel);
+  let lastError: unknown;
+
+  for (const model of candidates) {
+    const maxAttempts = params.retriesOnTransient ?? 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents: params.contents,
+          config: params.config,
+        });
+        const text = response.text?.trim() || '';
+        if (!text) {
+          throw new Error(`Empty response returned by ${model}`);
+        }
+        return { text, modelUsed: model };
+      } catch (err: unknown) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+
+        if (isNonRetryableGeminiAuthError(msg)) {
+          throw err;
+        }
+        if (isModelUnavailableError(msg)) {
+          console.warn(`[Content Generator] Model ${model} unavailable (404/NOT_FOUND), switching to next fallback model...`);
+          break;
+        }
+        if (attempt < maxAttempts) {
+          console.warn(`[Content Generator] Transient error on ${model} (attempt ${attempt}/${maxAttempts}), retrying in 2s...`);
+          await sleep(2000);
+        }
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error(String(lastError || 'All Gemini models failed'));
+}
+
 const ARTICLE_ARCHETYPES = [
   {
     name: 'Technical Troubleshooting Deep-Dive',
@@ -222,7 +321,8 @@ export async function generateArticle(
   queryString: string,
   snippets: Snippet[] = [],
   recentArticles: { title: string; slug: string }[] = [],
-  lang: Language = 'en'
+  lang: Language = 'en',
+  preferredModel?: string
 ): Promise<{
   title: string;
   content: string;
@@ -232,70 +332,59 @@ export async function generateArticle(
   cover_image?: string;
   usedFallback?: boolean;
   aiWarning?: string;
+  modelUsed?: string;
 }> {
   const targetLang = normalizeLanguage(lang);
   const langMeta = LANGUAGE_LABELS[targetLang];
   let ai: GoogleGenAI | null = null;
   let lastAiError: string | undefined;
-  if (process.env.GEMINI_API_KEY) {
-    try {
-      ai = new GoogleGenAI({
-        apiKey: process.env.GEMINI_API_KEY,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      lastAiError = msg;
-      console.warn('[Content Generator] Could not initialize Gemini client:', msg);
+  try {
+    ai = createGeminiClient();
+    if (!ai) {
+      lastAiError = 'GEMINI_API_KEY is not configured';
     }
-  } else {
-    lastAiError = 'GEMINI_API_KEY is not configured';
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    lastAiError = msg;
+    console.warn('[Content Generator] Could not initialize Gemini client:', msg);
   }
 
   const cleanSlug = toCleanSlug(queryString) || `streaming-guide-${targetLang}-${Date.now()}`;
   const archetype = pickArchetype(queryString);
 
   if (ai) {
-    let retries = 0;
-    const delays = [2500, 8000];
+    try {
+      console.log(
+        `[Content Generator] Generating AI blog post (${targetLang.toUpperCase()} / ${archetype.name}) for: "${queryString}"...`
+      );
 
-    while (retries <= delays.length) {
-      try {
-        console.log(
-          `[Content Generator] Generating AI blog post (${targetLang.toUpperCase()} / ${archetype.name}) for: "${queryString}" (Attempt ${retries + 1})...`
-        );
+      const snippetsContext =
+        snippets.length > 0
+          ? snippets
+              .map((s, i) => `Source ${i + 1}: ${s.title || 'No Title'} (${s.url})\nSnippet: ${s.snippet || 'No Content'}`)
+              .join('\n\n')
+          : 'Focus on practical 2026 streaming hardware, 4K/60fps decoding, ISP throttling prevention, player apps (TiviMate, IBO Player, IPTV Smarters Pro, XCIPTV), and RedStream servers.';
 
-        const snippetsContext =
-          snippets.length > 0
-            ? snippets
-                .map((s, i) => `Source ${i + 1}: ${s.title || 'No Title'} (${s.url})\nSnippet: ${s.snippet || 'No Content'}`)
-                .join('\n\n')
-            : 'Focus on practical 2026 streaming hardware, 4K/60fps decoding, ISP throttling prevention, player apps (TiviMate, IBO Player, IPTV Smarters Pro, XCIPTV), and RedStream servers.';
+      const recentArticlesContext =
+        recentArticles.length > 0
+          ? `\nRecent Articles to Interlink (use these exact /${targetLang}/blog/... paths):\n` +
+            recentArticles.map(a => `- "${a.title}" -> /${targetLang}/blog/${a.slug}`).join('\n')
+          : '';
 
-        const recentArticlesContext =
-          recentArticles.length > 0
-            ? `\nRecent Articles to Interlink (use these exact /${targetLang}/blog/... paths):\n` +
-              recentArticles.map(a => `- "${a.title}" -> /${targetLang}/blog/${a.slug}`).join('\n')
-            : '';
+      const funnelLinksContext = (FUNNEL_LINKS_BY_LANG[targetLang] || FUNNEL_LINKS_BY_LANG.en)
+        .map(l => `- "${l.label}" -> ${l.path}`)
+        .join('\n');
 
-        const funnelLinksContext = (FUNNEL_LINKS_BY_LANG[targetLang] || FUNNEL_LINKS_BY_LANG.en)
-          .map(l => `- "${l.label}" -> ${l.path}`)
-          .join('\n');
+      const paaList = Array.from(
+        new Set(snippets.flatMap(s => (Array.isArray(s.related_questions) ? s.related_questions : [])))
+      ).slice(0, 5);
+      const paaContext =
+        paaList.length > 0
+          ? `\nGoogle "People Also Ask" Questions (answer 3-4 of these directly in the FAQ section):\n` +
+            paaList.map(q => `- ${q}`).join('\n')
+          : '';
 
-        const paaList = Array.from(
-          new Set(snippets.flatMap(s => (Array.isArray(s.related_questions) ? s.related_questions : [])))
-        ).slice(0, 5);
-        const paaContext =
-          paaList.length > 0
-            ? `\nGoogle "People Also Ask" Questions (answer 3-4 of these directly in the FAQ section):\n` +
-              paaList.map(q => `- ${q}`).join('\n')
-            : '';
-
-        const prompt = `
+      const prompt = `
 You are a Senior Streaming & Network Engineer writing practical editorial guides for RedStream.
 Write a unique, concrete, genuinely helpful article targeting the topic: "${queryString}".
 
@@ -320,91 +409,72 @@ ${snippetsContext}
 
 Return strictly valid JSON matching the schema.`;
 
-        // NOTE: Do not combine `tools: [{ googleSearch: {} }]` with `responseMimeType: 'application/json'`,
-        // as Gemini rejects tool grounding alongside structured JSON output.
-        const response = await ai.models.generateContent({
-          model: 'gemini-2.5-flash',
-          contents: prompt,
-          config: {
-            temperature: 0.75,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING, description: `Compelling, specific blog post headline written in ${langMeta.name}.` },
-                content: { type: Type.STRING, description: `Complete Markdown body in ${langMeta.name} without frontmatter.` },
-                slug: { type: Type.STRING, description: 'ASCII lowercase hyphenated URL slug (a-z, 0-9, hyphens only).' },
-                description: { type: Type.STRING, description: `SEO meta description in ${langMeta.name} (135-160 chars).` },
-                tags: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING },
-                  description: `3 to 5 concise topic tags in ${langMeta.name}.`,
-                },
+      // NOTE: Do not combine `tools: [{ googleSearch: {} }]` with `responseMimeType: 'application/json'`,
+      // as Gemini rejects tool grounding alongside structured JSON output.
+      const { text: dataStr, modelUsed } = await generateContentWithModelFallback(ai, {
+        contents: prompt,
+        preferredModel,
+        retriesOnTransient: 2,
+        config: {
+          temperature: 0.75,
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING, description: `Compelling, specific blog post headline written in ${langMeta.name}.` },
+              content: { type: Type.STRING, description: `Complete Markdown body in ${langMeta.name} without frontmatter.` },
+              slug: { type: Type.STRING, description: 'ASCII lowercase hyphenated URL slug (a-z, 0-9, hyphens only).' },
+              description: { type: Type.STRING, description: `SEO meta description in ${langMeta.name} (135-160 chars).` },
+              tags: {
+                type: Type.ARRAY,
+                items: { type: Type.STRING },
+                description: `3 to 5 concise topic tags in ${langMeta.name}.`,
               },
-              required: ['title', 'content', 'slug', 'description', 'tags'],
             },
+            required: ['title', 'content', 'slug', 'description', 'tags'],
           },
-        });
+        },
+      });
 
-        const dataStr = response.text?.trim() || '';
-        const articleData = JSON.parse(dataStr) as {
-          title?: string;
-          content?: string;
-          slug?: string;
-          description?: string;
-          tags?: string[];
-        };
+      const articleData = JSON.parse(dataStr) as {
+        title?: string;
+        content?: string;
+        slug?: string;
+        description?: string;
+        tags?: string[];
+      };
 
-        const finalTitle = articleData.title?.trim() || `${queryString}: ${langMeta.fallbackTitleSuffix}`;
-        const finalDesc =
-          articleData.description?.trim() ||
-          `${langMeta.fallbackDescPrefix} ${queryString} (4K Ultra HD).`;
-        const finalTags =
-          Array.isArray(articleData.tags) && articleData.tags.length > 0
-            ? articleData.tags
-            : ['4k streaming', 'setup guide', 'smart tv', 'firestick'];
+      const finalTitle = articleData.title?.trim() || `${queryString}: ${langMeta.fallbackTitleSuffix}`;
+      const finalDesc =
+        articleData.description?.trim() ||
+        `${langMeta.fallbackDescPrefix} ${queryString} (4K Ultra HD).`;
+      const finalTags =
+        Array.isArray(articleData.tags) && articleData.tags.length > 0
+          ? articleData.tags
+          : ['4k streaming', 'setup guide', 'smart tv', 'firestick'];
 
-        let coverSvgDataUri: string | undefined;
-        try {
-          console.log(`[Content Generator] Generating editorial SVG cover for: ${finalTitle}`);
-          coverSvgDataUri = generateSvgThumbnail(finalTitle, finalDesc, finalTags);
-        } catch (imgErr) {
-          console.error('[Content Generator] SVG Gen Error:', imgErr);
-        }
-
-        return {
-          title: finalTitle,
-          content: articleData.content?.trim() || generateFallbackContent(queryString, snippets, targetLang),
-          slug: toCleanSlug(articleData.slug || cleanSlug) || cleanSlug,
-          description: finalDesc,
-          tags: finalTags,
-          cover_image: coverSvgDataUri,
-          usedFallback: false,
-        };
-      } catch (error: unknown) {
-        const msg = error instanceof Error ? error.message : String(error);
-        lastAiError = msg;
-        console.error(`[Content Generator] Gemini API error on attempt ${retries + 1}:`, msg);
-        const isNonRetryableAuthError =
-          msg.includes('API_KEY_INVALID') ||
-          msg.includes('API key not valid') ||
-          msg.includes('PERMISSION_DENIED') ||
-          msg.includes('"code":400') ||
-          msg.includes('"code":401') ||
-          msg.includes('"code":403');
-        if (isNonRetryableAuthError) {
-          console.error('[Content Generator] Non-retryable Gemini API auth/argument error. Aborting retries.');
-          break;
-        }
-        if (retries < delays.length) {
-          console.log(`[Content Generator] Retrying in ${delays[retries] / 1000}s...`);
-          await sleep(delays[retries]);
-          retries++;
-        } else {
-          console.error('[Content Generator] Max retries reached. Using structured fallback content.');
-          break;
-        }
+      let coverSvgDataUri: string | undefined;
+      try {
+        console.log(`[Content Generator] Generating editorial SVG cover via ${modelUsed} for: ${finalTitle}`);
+        coverSvgDataUri = generateSvgThumbnail(finalTitle, finalDesc, finalTags);
+      } catch (imgErr) {
+        console.error('[Content Generator] SVG Gen Error:', imgErr);
       }
+
+      return {
+        title: finalTitle,
+        content: articleData.content?.trim() || generateFallbackContent(queryString, snippets, targetLang),
+        slug: toCleanSlug(articleData.slug || cleanSlug) || cleanSlug,
+        description: finalDesc,
+        tags: finalTags,
+        cover_image: coverSvgDataUri,
+        usedFallback: false,
+        modelUsed,
+      };
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : String(error);
+      lastAiError = msg;
+      console.error('[Content Generator] All Gemini generation attempts failed:', msg);
     }
   }
 
@@ -474,14 +544,18 @@ ${langMeta.ctaSummary}
 👉 **[${langMeta.ctaLabel}](https://wa.me/212694843943?text=Hello%20RedStream,%20I%20read%20your%20guide%20on%20${encodeURIComponent(queryString)}%20and%20want%20a%20free%20trial.)**`;
 }
 
-async function generateUniqueSeoTopic(existingTitles: string[], lang: Language = 'en'): Promise<string> {
+async function generateUniqueSeoTopic(
+  existingTitles: string[],
+  lang: Language = 'en',
+  preferredModel?: string
+): Promise<string> {
   const targetLang = normalizeLanguage(lang);
   const langMeta = LANGUAGE_LABELS[targetLang];
-  if (!process.env.GEMINI_API_KEY) {
+  const ai = createGeminiClient();
+  if (!ai) {
     return langMeta.defaultTopic;
   }
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const prompt = `
 You are an expert Technical SEO strategist in the Smart TV, Streaming Hardware, and 4K Sports Broadcasting niche.
 Generate ONE highly specific, high-intent blog post topic written natively in **${langMeta.name} (${langMeta.nativeName})** that does NOT overlap with any of these existing articles:
@@ -494,32 +568,34 @@ Examples of specific, non-overlapping angles (adapt naturally into ${langMeta.na
 - Fixing Audio Sync and HEVC Stutter on Fire TV Stick 4K Max
 
 Return ONLY the topic string in ${langMeta.name}, nothing else.`;
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const { text } = await generateContentWithModelFallback(ai, {
       contents: prompt,
+      preferredModel,
+      retriesOnTransient: 1,
       config: { temperature: 0.9 },
     });
-    return response.text?.trim().replace(/^["']|["']$/g, '') || langMeta.defaultTopic;
+    return text.replace(/^["']|["']$/g, '') || langMeta.defaultTopic;
   } catch (error) {
     console.error('[Content Generator] Error generating unique topic:', error);
     return langMeta.defaultTopic;
   }
 }
 
-async function sanitizeQuery(rawQuery: string, lang: Language = 'en'): Promise<string> {
-  if (!process.env.GEMINI_API_KEY) return rawQuery;
+async function sanitizeQuery(rawQuery: string, lang: Language = 'en', preferredModel?: string): Promise<string> {
+  const ai = createGeminiClient();
+  if (!ai) return rawQuery;
   const langMeta = LANGUAGE_LABELS[normalizeLanguage(lang)];
   try {
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const prompt = `Clean up this blog topic query into a crisp, grammatical topic in ${langMeta.name} (${langMeta.nativeName}) without translating it out of ${langMeta.name} or changing its core intent.
 Raw Query: "${rawQuery}"
 Return ONLY the cleaned topic string.`;
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const { text } = await generateContentWithModelFallback(ai, {
       contents: prompt,
+      preferredModel,
+      retriesOnTransient: 1,
       config: { temperature: 0.1 },
     });
-    return response.text?.trim().replace(/^["']|["']$/g, '') || rawQuery;
+    return text.replace(/^["']|["']$/g, '') || rawQuery;
   } catch (error) {
     console.error('[Content Generator] Error in sanitizeQuery:', error);
     return rawQuery;
@@ -530,17 +606,24 @@ export async function executeAutoContentGeneration(
   customQuery?: string,
   lang: Language = 'en',
   status: 'published' | 'draft' = 'published',
-  explicitQueryId?: string
+  explicitQueryId?: string,
+  options?: {
+    preferredModel?: string;
+    targetSlug?: string;
+    overwritePostId?: string | number;
+  }
 ): Promise<{
   success: boolean;
   message: string;
   post?: BlogPostItem;
+  modelUsed?: string;
 }> {
   try {
     let targetLang = normalizeLanguage(lang);
     let targetQuery = customQuery?.trim();
     let snippets: Snippet[] = [];
     let activeQueryId: string | undefined = explicitQueryId?.trim() || undefined;
+    const preferredModel = options?.preferredModel?.trim() || undefined;
 
     if (activeQueryId) {
       snippets = await getSnippetsForQueryId(activeQueryId);
@@ -566,7 +649,7 @@ export async function executeAutoContentGeneration(
     const existingTitles = existingPosts.map(p => p.title);
 
     if (!targetQuery) {
-      targetQuery = await generateUniqueSeoTopic(existingTitles, targetLang);
+      targetQuery = await generateUniqueSeoTopic(existingTitles, targetLang, preferredModel);
       const conflict = findDuplicateTopic(targetQuery, existingTitles, 0.55);
       if (conflict) {
         console.warn(
@@ -574,20 +657,21 @@ export async function executeAutoContentGeneration(
         );
         targetQuery = await generateUniqueSeoTopic(
           [...existingTitles, targetQuery, `NOT similar to: ${conflict.matchedTitle}`],
-          targetLang
+          targetLang,
+          preferredModel
         );
       }
       console.log(`[Content Generator] Generated unique SEO topic (${targetLang}):`, targetQuery);
     } else {
       console.log(`[Content Generator] Sanitizing query (${targetLang}): "${targetQuery}"`);
-      targetQuery = await sanitizeQuery(targetQuery, targetLang);
+      targetQuery = await sanitizeQuery(targetQuery, targetLang, preferredModel);
     }
 
     const recentArticles = existingPosts
-      .filter(p => p.status !== 'draft')
+      .filter(p => p.status !== 'draft' && p.slug !== options?.targetSlug)
       .slice(0, 4)
       .map(p => ({ title: p.title, slug: p.slug }));
-    const generated = await generateArticle(targetQuery, snippets, recentArticles, targetLang);
+    const generated = await generateArticle(targetQuery, snippets, recentArticles, targetLang, preferredModel);
 
     if (generated.usedFallback && process.env.ALLOW_FALLBACK_BLOG !== 'true') {
       return {
@@ -596,36 +680,58 @@ export async function executeAutoContentGeneration(
       };
     }
 
-    // Ensure slug uniqueness so newly generated articles do not overwrite existing ones
-    let finalSlug = generated.slug;
-    if (existingSlugs.has(finalSlug)) {
-      finalSlug = `${finalSlug}-${new Date().getFullYear()}`;
-      if (existingSlugs.has(finalSlug)) {
-        finalSlug = `${generated.slug}-${Date.now().toString().slice(-4)}`;
-      }
+    const isInPlaceRewrite = Boolean(options?.overwritePostId || options?.targetSlug);
+    let savedPost: BlogPostItem | null = null;
+
+    if (isInPlaceRewrite) {
+      const targetIdOrSlug = options?.overwritePostId || options?.targetSlug!;
+      const preservedSlug = options?.targetSlug ? toCleanSlug(options.targetSlug) : generated.slug;
+      savedPost = await updateBlogPost(targetIdOrSlug, {
+        title: generated.title,
+        slug: preservedSlug,
+        lang: targetLang,
+        content: generated.content,
+        description: generated.description,
+        tags: generated.tags,
+        status,
+        cover_image: generated.cover_image,
+      });
     }
 
-    const savedPost = await saveBlogPost({
-      title: generated.title,
-      slug: finalSlug,
-      lang: targetLang,
-      content: generated.content,
-      description: generated.description,
-      tags: generated.tags,
-      author: 'RedStream Engineering Team',
-      status,
-      cover_image: generated.cover_image,
-    });
+    if (!savedPost) {
+      // Ensure slug uniqueness so newly generated articles do not overwrite existing ones
+      let finalSlug = generated.slug;
+      if (existingSlugs.has(finalSlug)) {
+        finalSlug = `${finalSlug}-${new Date().getFullYear()}`;
+        if (existingSlugs.has(finalSlug)) {
+          finalSlug = `${generated.slug}-${Date.now().toString().slice(-4)}`;
+        }
+      }
+
+      savedPost = await saveBlogPost({
+        title: generated.title,
+        slug: finalSlug,
+        lang: targetLang,
+        content: generated.content,
+        description: generated.description,
+        tags: generated.tags,
+        author: 'RedStream Engineering Team',
+        status,
+        cover_image: generated.cover_image,
+      });
+    }
 
     if (activeQueryId) {
       await markSeoQueryStatus(activeQueryId, 'completed');
     }
 
-    const modeLabel = status === 'draft' ? 'saved as DRAFT' : 'published LIVE';
+    const modeLabel = isInPlaceRewrite ? 'rewritten IN-PLACE' : status === 'draft' ? 'saved as DRAFT' : 'published LIVE';
+    const modelLabel = generated.modelUsed ? ` • ${generated.modelUsed}` : '';
     return {
       success: true,
-      message: `Successfully generated and ${modeLabel} [${targetLang.toUpperCase()}]: "${savedPost.title}" (/${targetLang}/blog/${savedPost.slug})`,
+      message: `Successfully ${modeLabel} [${targetLang.toUpperCase()}${modelLabel}]: "${savedPost.title}" (/${targetLang}/blog/${savedPost.slug})`,
       post: savedPost,
+      modelUsed: generated.modelUsed,
     };
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Unknown error occurred during content generation.';

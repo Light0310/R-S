@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
 import {
+  getCronMetaState,
   getSeoQueueData,
   initializeSeoQueue,
   researchSeoQuery,
 } from '../services/seoQueue';
+import { resolveGeminiModelCandidates } from '../services/contentGenerator';
 
 /**
  * Initializes the Firestore-backed SEO keyword queue with curated starter topics if empty.
@@ -39,8 +41,19 @@ export const executeSearchIntegration = async (req: Request, res: Response): Pro
  */
 export const getStoredSeoResults = async (_req: Request, res: Response): Promise<void> => {
   try {
-    const data = await getSeoQueueData();
-    res.status(200).json(data);
+    const [data, cronState] = await Promise.all([getSeoQueueData(), getCronMetaState()]);
+    res.status(200).json({
+      ...data,
+      meta: {
+        hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+        hasSerpApiKey: Boolean(process.env.SERPAPI_KEY?.trim()),
+        autoCronEnabled: process.env.AUTO_BLOG_CRON === 'true',
+        autoBlogStatus: process.env.AUTO_BLOG_STATUS === 'published' ? 'published' : 'draft',
+        autoBlogLangs: process.env.AUTO_BLOG_LANGS || 'en,fr',
+        availableModels: resolveGeminiModelCandidates(),
+        cronState,
+      },
+    });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error('[SEO Controller] Error fetching stored results:', msg);

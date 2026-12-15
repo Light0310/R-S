@@ -73,7 +73,17 @@ router.post('/generate-content', adminAuthMiddleware, async (req: Request, res: 
     const targetLang = normalizeLanguage(rawLang);
     const targetStatus: 'published' | 'draft' = req.body?.status === 'draft' ? 'draft' : 'published';
     const queryId = typeof req.body?.queryId === 'string' ? req.body.queryId : undefined;
-    const result = await executeAutoContentGeneration(customQuery, targetLang, targetStatus, queryId);
+    const preferredModel = typeof req.body?.model === 'string' ? req.body.model : undefined;
+    const targetSlug = typeof req.body?.targetSlug === 'string' ? req.body.targetSlug : undefined;
+    const overwritePostId =
+      typeof req.body?.overwritePostId === 'string' || typeof req.body?.overwritePostId === 'number'
+        ? req.body.overwritePostId
+        : undefined;
+    const result = await executeAutoContentGeneration(customQuery, targetLang, targetStatus, queryId, {
+      preferredModel,
+      targetSlug,
+      overwritePostId,
+    });
     if (!result.success) {
       res.status(400).json(result);
       return;

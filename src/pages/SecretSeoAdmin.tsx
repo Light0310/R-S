@@ -26,7 +26,11 @@ import {
   ImagePlus,
   Eye,
   PlusCircle,
-  Zap
+  Zap,
+  Cpu,
+  Activity,
+  Copy,
+  Check
 } from 'lucide-react';
 
 interface LinkTarget {
@@ -62,6 +66,59 @@ interface BacklinkOpportunity {
   created_at: string;
 }
 
+interface BlogArticleRecord {
+  id?: string | number;
+  title: string;
+  slug: string;
+  lang?: Language | string;
+  content: string;
+  description?: string;
+  tags?: string[] | string;
+  status?: 'published' | 'draft' | string;
+  date?: string;
+  created_at?: string;
+  cover_image?: string;
+}
+
+interface StudioMeta {
+  hasGeminiKey: boolean;
+  hasSerpApiKey: boolean;
+  autoCronEnabled: boolean;
+  autoBlogStatus: 'published' | 'draft';
+  autoBlogLangs: string;
+  availableModels: string[];
+  cronState?: {
+    last_auto_run_at?: string;
+    last_lang?: Language;
+    last_slug?: string;
+    last_status?: string;
+    last_error?: string;
+  };
+}
+
+function analyzePostSeoSignals(post: BlogArticleRecord): {
+  wordCount: number;
+  hasFaqSchema: boolean;
+  hasHowToSchema: boolean;
+  isThinContent: boolean;
+} {
+  const content = (post.content || '').trim();
+  const wordCount = content ? content.split(/\s+/).filter(Boolean).length : 0;
+  const faqMatches = content.match(/^#{2,4}\s+.+[?؟]$/gm) || [];
+  const stepMatches = content.match(/^\d+\.\s+.{15,}$/gm) || [];
+  const isThinContent =
+    content.length < 900 ||
+    (post.title || '').startsWith('How to Optimize ') ||
+    content.includes('Streaming entertainment has undergone a massive evolution');
+
+  return {
+    wordCount,
+    hasFaqSchema: faqMatches.length >= 2,
+    hasHowToSchema: stepMatches.length >= 3,
+    isThinContent,
+  };
+}
+
 const ADMIN_DORK_PRESETS = [
   { key: 'listicles', label: 'Tech Listicles' },
   { key: 'forums', label: 'Reddit & Forums' },
@@ -92,32 +149,42 @@ export default function SecretSeoAdmin() {
   const [links, setLinks] = useState<LinkTarget[]>([]);
   const [queries, setQueries] = useState<SearchQuery[]>([]);
   const [backlinks, setBacklinks] = useState<BacklinkOpportunity[]>([]);
-  const [blogPosts, setBlogPosts] = useState<any[]>([]);
+  const [blogPosts, setBlogPosts] = useState<BlogArticleRecord[]>([]);
+  const [studioMeta, setStudioMeta] = useState<StudioMeta | null>(null);
   const [generationLoading, setGenerationLoading] = useState(false);
+  const [rewritingPostKey, setRewritingPostKey] = useState<string | null>(null);
+  const [cronLoading, setCronLoading] = useState(false);
 
   // Google Dorks Scanner States
   const [customDork, setCustomDork] = useState('');
   const [dorkLoading, setDorkLoading] = useState(false);
+  const [backlinkFilter, setBacklinkFilter] = useState<'all' | BacklinkOpportunity['status']>('all');
+  const [copiedBacklinkId, setCopiedBacklinkId] = useState<string | null>(null);
 
-  // Custom AI Topic, Language & Status Controls
+  // Custom AI Topic, Language, Model & Status Controls
   const [customTopic, setCustomTopic] = useState('');
   const [selectedLang, setSelectedLang] = useState<Language>('en');
   const [selectedStatus, setSelectedStatus] = useState<'published' | 'draft'>('published');
+  const [selectedModel, setSelectedModel] = useState<string>('auto');
 
   // Add Query State
   const [newQuery, setNewQuery] = useState('');
   const [newQueryLang, setNewQueryLang] = useState<Language>('en');
   const [addQueryLoading, setAddQueryLoading] = useState(false);
+  const [showBulkImport, setShowBulkImport] = useState(false);
+  const [bulkKeywords, setBulkKeywords] = useState('');
+  const [bulkImportLoading, setBulkImportLoading] = useState(false);
 
   // Tab control
   const [activeTab, setActiveTab] = useState<'articles' | 'queries' | 'links' | 'backlinks'>('articles');
   const [queryFilter, setQueryFilter] = useState<string>('all');
+  const [queryLangFilter, setQueryLangFilter] = useState<'all' | Language>('all');
   const [blogSearch, setBlogSearch] = useState('');
   const [blogLangFilter, setBlogLangFilter] = useState<'all' | Language>('all');
   const [blogStatusFilter, setBlogStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
 
   // Edit/Delete Article States
-  const [editingPost, setEditingPost] = useState<any>(null);
+  const [editingPost, setEditingPost] = useState<BlogArticleRecord | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
   const [previewMode, setPreviewMode] = useState(false);
@@ -137,35 +204,35 @@ export default function SecretSeoAdmin() {
 
   const topicSuggestionsByLang: Record<Language, string[]> = {
     en: [
-      'How to Fix IPTV Buffering & Freezing in 2026',
-      'TiviMate Premium Setup and Optimization Guide',
-      'Best Streaming Devices for 4K Live Sports (2026)',
-      'Complete Setup Guide for Samsung Smart TV & LG webOS',
+      'Best 4K IPTV Service with 24 Hour Free Test Before Buying (2026)',
+      'Setup UHF App & Swiptv on Apple TV 4K with Xtream Codes',
+      'Formuler Z11 Pro Max MYTVOnline3 Setup Guide for 4K Live TV',
+      'Watch NFL Sunday Ticket, NBA & UFC PPV Blackout-Free in 4K',
     ],
     fr: [
-      'Comment configurer IPTV Smarters Pro sur Samsung Smart TV 2026',
-      'Meilleurs réglages TiviMate anti-coupure sur Firestick 4K Max',
-      'Regarder la Ligue des Champions en 4K HDR sans mise en mémoire tampon',
+      'Test IPTV 24h Gratuit sur Apple TV 4K et Nvidia Shield Sans Coupure',
+      'Configurer Formuler Z11 Pro Max MYTVOnline 3 avec Code Xtream 4K',
+      'Regarder Formule 1, MotoGP et Top 14 en 4K Sans VPN (2026)',
     ],
     ar: [
-      'أفضل إعدادات تشغيل 4K بدون تقطيع على شاشات سامسونج و LG',
+      'أفضل اشتراك IPTV 4K مع تجربة مجانية 24 ساعة قبل الدفع 2026',
+      'تشغيل قنوات الرياضة 4K بدون تقطيع على Apple TV و Smart TV',
       'شرح ضبط تطبيق TiviMate و IBO Player على أجهزة Android TV',
-      'مقارنة أفضل أجهزة البث 4K لمشاهدة المباريات المباشرة 2026',
     ],
     es: [
-      'Cómo configurar TiviMate e IPTV Smarters en Smart TV Samsung y LG',
-      'Solucionar cortes y buffering en Firestick 4K durante fútbol en directo',
+      'Mejor IPTV Estable con Prueba 24h para Ver LaLiga y Fórmula 1 en 4K',
+      'Configurar IBO Player Pro en Televisor LG webOS y Android TV',
     ],
     de: [
-      'TiviMate & IBO Player optimal auf Fire TV Stick 4K Max einrichten (2026)',
-      '4K Live-Sport ohne Ruckeln auf Samsung Tizen und LG webOS',
+      'Stabiles 4K IPTV 24 Stunden Testen für Bundesliga & Champions League',
+      'Apple TV 4K mit UHF App und Xtream Codes für Live Sport einrichten',
     ],
     nl: [
-      'TiviMate en IBO Player instellen op Smart TV voor 4K live sport (2026)',
-      'Buffering oplossen op Firestick 4K en Android TV',
+      'Beste Stabiele IPTV met 24 Uur Proefperiode voor Formule 1 en Eredivisie 4K',
+      'Buffering oplossen op Firestick 4K en LG webOS Smart TV',
     ],
     ru: [
-      'Настройка TiviMate и IPTV Smarters Pro на Samsung Smart TV в 2026 году',
+      'Настройка TiviMate и IBO Player Pro для 4K трансляций на Smart TV',
       'Как убрать буферизацию при просмотре 4K спорта на Firestick 4K',
     ],
   };
@@ -282,6 +349,7 @@ export default function SecretSeoAdmin() {
         setLinks(data.links || []);
         setQueries(data.queries || []);
         setBacklinks(data.backlinks || []);
+        setStudioMeta(data.meta || null);
       }
 
       // 2. Fetch all published + draft blog posts across all languages
@@ -298,9 +366,9 @@ export default function SecretSeoAdmin() {
         const blogData = await blogResponse.json();
         setBlogPosts(blogData.posts || []);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('[Admin] Fetch error:', err);
-      setDataError(err.message || 'Failed to fetch SEO results.');
+      setDataError(err instanceof Error ? err.message : 'Failed to fetch SEO results.');
     } finally {
       setDataLoading(false);
     }
@@ -310,11 +378,18 @@ export default function SecretSeoAdmin() {
   const handleGenerateContent = async (
     overrideTopic?: string,
     overrideLang?: Language,
-    overrideQueryId?: string | number
+    overrideQueryId?: string | number,
+    rewriteTarget?: { slug: string; id?: string | number; status?: 'published' | 'draft' }
   ) => {
     const topicToUse = overrideTopic || customTopic;
     const langToUse = overrideLang || selectedLang;
+    const postKey = rewriteTarget ? `${langToUse}-${rewriteTarget.id || rewriteTarget.slug}` : null;
+    if (rewriteTarget && !window.confirm(`Regenerate "${topicToUse}" in-place keeping the exact URL /${langToUse}/blog/${rewriteTarget.slug}?`)) {
+      return;
+    }
+
     setGenerationLoading(true);
+    if (postKey) setRewritingPostKey(postKey);
     setStatus('idle');
     setMessage('');
     setLastGeneratedSlug(null);
@@ -331,8 +406,11 @@ export default function SecretSeoAdmin() {
           topic: topicToUse?.trim() || undefined,
           query: topicToUse?.trim() || undefined,
           lang: langToUse,
-          status: selectedStatus,
+          status: rewriteTarget?.status || selectedStatus,
           queryId: overrideQueryId ? String(overrideQueryId) : undefined,
+          model: selectedModel !== 'auto' ? selectedModel : undefined,
+          targetSlug: rewriteTarget?.slug,
+          overwritePostId: rewriteTarget?.id,
         }),
       });
 
@@ -349,14 +427,47 @@ export default function SecretSeoAdmin() {
         setLastGeneratedLang((data.post.lang as Language) || langToUse);
         setLastGeneratedStatus(data.post.status === 'draft' ? 'draft' : 'published');
       }
-      setCustomTopic('');
+      if (!rewriteTarget) {
+        setCustomTopic('');
+      }
       setActiveTab('articles');
       fetchSeoData();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'An error occurred while generating content.';
       setStatus('error');
-      setMessage(error.message || 'An error occurred while generating content.');
+      setMessage(msg);
     } finally {
       setGenerationLoading(false);
+      setRewritingPostKey(null);
+    }
+  };
+
+  // Manual 1-click Cron Pipeline trigger
+  const handleRunCronNow = async () => {
+    setCronLoading(true);
+    setStatus('idle');
+    setMessage('');
+    try {
+      const response = await fetch(apiUrl('/api/seo/cron-tick'), {
+        credentials: 'include',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken,
+        },
+        body: JSON.stringify({ force: true }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Cron run failed');
+      setStatus('success');
+      setMessage(`Scheduled pipeline finished: ${data.message || 'Done'}`);
+      fetchSeoData();
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to run scheduled SEO pipeline.';
+      setStatus('error');
+      setMessage(msg);
+    } finally {
+      setCronLoading(false);
     }
   };
 
@@ -390,15 +501,15 @@ export default function SecretSeoAdmin() {
       setStatus('success');
       setMessage(`Post "${editingPost.title}" updated successfully!`);
       fetchSeoData();
-    } catch (err: any) {
-      setActionError(err.message);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update post.');
     } finally {
       setLoading(false);
     }
   };
 
   // 1-click Publish / Move to Draft toggle
-  const handleTogglePublish = async (post: any) => {
+  const handleTogglePublish = async (post: BlogArticleRecord) => {
     const nextStatus: 'published' | 'draft' = post.status === 'draft' ? 'published' : 'draft';
     setActionError('');
     try {
@@ -428,9 +539,9 @@ export default function SecretSeoAdmin() {
           : `Moved "${post.title}" back to Draft.`
       );
       fetchSeoData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setStatus('error');
-      setMessage(err.message || 'Failed to toggle publish status.');
+      setMessage(err instanceof Error ? err.message : 'Failed to toggle publish status.');
     }
   };
 
@@ -452,8 +563,8 @@ export default function SecretSeoAdmin() {
       setBlogPosts(prev => prev.filter(p => p.id !== idOrSlug && p.slug !== idOrSlug));
       setStatus('success');
       setMessage('Blog post deleted successfully.');
-    } catch (err: any) {
-      setActionError(err.message);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : 'Failed to delete post.');
     } finally {
       setDeletingPostId(null);
     }
@@ -488,9 +599,9 @@ export default function SecretSeoAdmin() {
           `Search executed for "${data.query || ''}" (${data.resultsParsed || 0} competitors extracted).`
       );
       fetchSeoData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       setStatus('error');
-      setMessage(error.message || 'An error occurred while executing the search.');
+      setMessage(error instanceof Error ? error.message : 'An error occurred while executing the search.');
     } finally {
       setLoading(false);
     }
@@ -544,11 +655,78 @@ export default function SecretSeoAdmin() {
       setMessage(data.message || 'Query added to queue successfully!');
       setNewQuery('');
       fetchSeoData();
-    } catch (error: any) {
+    } catch (error: unknown) {
       setStatus('error');
-      setMessage(error.message || 'An error occurred while adding the query.');
+      setMessage(error instanceof Error ? error.message : 'An error occurred while adding the query.');
     } finally {
       setAddQueryLoading(false);
+    }
+  };
+
+  // Bulk import newline-separated keywords sequentially with anti-duplication guard
+  const handleBulkAddQueries = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const lines = bulkKeywords
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return;
+
+    setBulkImportLoading(true);
+    setStatus('idle');
+    setMessage('');
+    let added = 0;
+    let skipped = 0;
+    try {
+      for (const kw of lines) {
+        const res = await fetch(apiUrl('/api/seo/add-query'), {
+          credentials: 'include',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-token': adminToken,
+          },
+          body: JSON.stringify({ searchQuery: kw, lang: newQueryLang }),
+        });
+        if (res.ok) {
+          added++;
+        } else {
+          skipped++;
+        }
+      }
+      setStatus(added > 0 ? 'success' : 'error');
+      setMessage(`Bulk import complete [${newQueryLang.toUpperCase()}]: ${added} keywords added, ${skipped} blocked/duplicate.`);
+      if (added > 0) {
+        setBulkKeywords('');
+        setShowBulkImport(false);
+        fetchSeoData();
+      }
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Bulk import failed.';
+      setStatus('error');
+      setMessage(msg);
+    } finally {
+      setBulkImportLoading(false);
+    }
+  };
+
+  const handleCopyBacklinkPitch = async (item: BacklinkOpportunity) => {
+    const targetUrl =
+      item.category === 'Forum / Community'
+        ? 'https://www.red-stream.store/en/blog/how-to-fix-iptv-buffering-freezing-in-2026'
+        : 'https://www.red-stream.store/devices/firestick-4k-max';
+    const pitch =
+      item.category === 'Forum / Community'
+        ? `For anyone still hitting evening stutter on 4K streams, setting DNS to 1.1.1.1, turning off IPv6 on Smart TV, and switching TiviMate/Smarters decoder to Hardware (HW) fixes most cases immediately. Full checklist here: ${targetUrl}`
+        : `Hi team — noticed your roundup on streaming setups (${item.title}). We published an updated 2026 technical benchmark covering Firestick Downloader codes, Apple TV UHF frame-rate matching, and Tizen setup steps at ${targetUrl} if you're updating the resource list!`;
+
+    try {
+      await navigator.clipboard.writeText(pitch);
+      setCopiedBacklinkId(item.id);
+      setTimeout(() => setCopiedBacklinkId(prev => (prev === item.id ? null : prev)), 2500);
+    } catch {
+      setStatus('error');
+      setMessage('Could not copy outreach pitch to clipboard.');
     }
   };
 
@@ -575,9 +753,9 @@ export default function SecretSeoAdmin() {
       setStatus('success');
       setMessage(data.message);
       fetchSeoData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setStatus('error');
-      setMessage(err.message || 'Failed to run Google Dork scan.');
+      setMessage(err instanceof Error ? err.message : 'Failed to run Google Dork scan.');
     } finally {
       setDorkLoading(false);
     }
@@ -660,11 +838,19 @@ export default function SecretSeoAdmin() {
     return { publishedArticles, draftArticles, pendingQueries, totalLinks, totalArticles: blogPosts.length };
   }, [queries, links, blogPosts]);
 
-  // Filtered queries based on status selector
+  // Filtered queries based on status & language selectors
   const filteredQueries = React.useMemo(() => {
-    if (queryFilter === 'all') return queries;
-    return queries.filter(q => q.status === queryFilter);
-  }, [queries, queryFilter]);
+    return queries.filter(q => {
+      if (queryFilter !== 'all' && q.status !== queryFilter) return false;
+      if (queryLangFilter !== 'all' && (q.lang || 'en') !== queryLangFilter) return false;
+      return true;
+    });
+  }, [queries, queryFilter, queryLangFilter]);
+
+  const filteredBacklinks = React.useMemo(() => {
+    if (backlinkFilter === 'all') return backlinks;
+    return backlinks.filter(b => b.status === backlinkFilter);
+  }, [backlinks, backlinkFilter]);
 
   // Filtered blog posts
   const filteredBlogPosts = React.useMemo(() => {
@@ -857,6 +1043,45 @@ export default function SecretSeoAdmin() {
               </button>
             </div>
 
+            {/* Live Engine Health & Scheduler Bar */}
+            {studioMeta && (
+              <div className="bg-[#0c0c0e] border border-white/10 rounded-2xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-gray-200">
+                    <Activity size={14} className="text-[#FF1E27]" />
+                    Engine Diagnostics:
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-lg border font-semibold ${studioMeta.hasGeminiKey ? 'bg-green-500/10 border-green-500/20 text-green-300' : 'bg-red-500/10 border-red-500/20 text-red-300'}`}>
+                    Gemini AI: {studioMeta.hasGeminiKey ? 'Ready' : 'Key Missing'}
+                  </span>
+                  <span className={`px-2.5 py-1 rounded-lg border font-semibold ${studioMeta.hasSerpApiKey ? 'bg-green-500/10 border-green-500/20 text-green-300' : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-300'}`}>
+                    SerpAPI: {studioMeta.hasSerpApiKey ? 'Connected' : 'Missing'}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-gray-300 font-mono text-[11px]">
+                    Active Model: {studioMeta.availableModels[0] || 'gemini-3.5-flash-lite'}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-gray-300 text-[11px]">
+                    Auto-Cron: {studioMeta.autoCronEnabled ? `ON (${studioMeta.autoBlogLangs} • ${studioMeta.autoBlogStatus})` : 'OFF'}
+                  </span>
+                  {studioMeta.cronState?.last_auto_run_at && (
+                    <span className="text-[11px] text-gray-400">
+                      Last Run: {new Date(studioMeta.cronState.last_auto_run_at).toLocaleString()} ({studioMeta.cronState.last_status || 'ok'})
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleRunCronNow}
+                  disabled={cronLoading || generationLoading}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#FF1E27]/40 rounded-xl text-xs font-bold text-white transition-all cursor-pointer disabled:opacity-50 shrink-0 active:scale-[0.98]"
+                >
+                  {cronLoading ? <Loader2 size={13} className="animate-spin text-[#FF1E27]" /> : <Zap size={13} className="text-[#FF1E27]" />}
+                  {cronLoading ? 'Running Pipeline...' : 'Run Scheduled Pipeline Now'}
+                </button>
+              </div>
+            )}
+
             {/* AI Generator Hero Box */}
             <div className="bg-gradient-to-br from-[#120a0b] via-[#0f0f0f] to-[#0a1012] border border-[#FF1E27]/20 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -913,6 +1138,24 @@ export default function SecretSeoAdmin() {
                             {langOpt.label}
                           </option>
                         ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <label htmlFor="admin-target-model" className="text-[11px] font-bold text-gray-400 uppercase tracking-wider flex items-center gap-1">
+                        <Cpu size={12} className="text-[#FF1E27]" />
+                        Model:
+                      </label>
+                      <select
+                        id="admin-target-model"
+                        value={selectedModel}
+                        onChange={(e) => setSelectedModel(e.target.value)}
+                        disabled={generationLoading}
+                        className="bg-[#0a0a0a] border border-white/15 rounded-lg px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
+                      >
+                        <option value="auto">Auto (3.5 Flash-Lite → Fallback)</option>
+                        <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                        <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+                        <option value="gemini-3.6-flash">gemini-3.6-flash</option>
                       </select>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1024,11 +1267,11 @@ export default function SecretSeoAdmin() {
             </div>
 
             {/* Navigation Tabs */}
-            <div className="flex items-center justify-between border-b border-white/5 pb-3">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-white/5 pb-3">
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => setActiveTab('articles')}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                     activeTab === 'articles'
                       ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
                       : 'text-gray-400 hover:text-white bg-white/5 hover:bg-white/10'
@@ -1039,7 +1282,7 @@ export default function SecretSeoAdmin() {
                 </button>
                 <button
                   onClick={() => setActiveTab('queries')}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                     activeTab === 'queries'
                       ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
                       : 'text-gray-400 hover:text-white bg-white/5 hover:bg-white/10'
@@ -1050,7 +1293,7 @@ export default function SecretSeoAdmin() {
                 </button>
                 <button
                   onClick={() => setActiveTab('links')}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                     activeTab === 'links'
                       ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
                       : 'text-gray-400 hover:text-white bg-white/5 hover:bg-white/10'
@@ -1061,7 +1304,7 @@ export default function SecretSeoAdmin() {
                 </button>
                 <button
                   onClick={() => setActiveTab('backlinks')}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                     activeTab === 'backlinks'
                       ? 'bg-[#FF1E27] text-white shadow-lg shadow-[#FF1E27]/25'
                       : 'text-gray-400 hover:text-white bg-white/5 hover:bg-white/10'
@@ -1073,12 +1316,12 @@ export default function SecretSeoAdmin() {
               </div>
 
               {activeTab === 'articles' && (
-                <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
                   <select
                     aria-label="Filter articles by status"
                     value={blogStatusFilter}
                     onChange={(e) => setBlogStatusFilter(e.target.value as 'all' | 'published' | 'draft')}
-                    className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27]"
+                    className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27] whitespace-nowrap shrink-0"
                   >
                     <option value="all">All Status ({stats.totalArticles})</option>
                     <option value="published">Published ({stats.publishedArticles})</option>
@@ -1088,7 +1331,7 @@ export default function SecretSeoAdmin() {
                     aria-label="Filter articles by language"
                     value={blogLangFilter}
                     onChange={(e) => setBlogLangFilter(e.target.value as 'all' | Language)}
-                    className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27]"
+                    className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27] whitespace-nowrap shrink-0"
                   >
                     <option value="all">All Languages</option>
                     {adminLanguages.map((langOpt) => (
@@ -1102,7 +1345,7 @@ export default function SecretSeoAdmin() {
                     value={blogSearch}
                     onChange={(e) => setBlogSearch(e.target.value)}
                     placeholder="Search articles..."
-                    className="w-full sm:w-56 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27]"
+                    className="w-full sm:w-48 px-3 py-1.5 bg-white/5 border border-white/10 rounded-lg text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#FF1E27]"
                   />
                 </div>
               )}
@@ -1127,15 +1370,14 @@ export default function SecretSeoAdmin() {
                 ) : (
                   <div className="grid grid-cols-1 gap-4">
                     {filteredBlogPosts.map((post) => {
-                      const postLang = post.lang || 'en';
+                      const postLang = (post.lang || 'en') as Language;
                       const isDraft = post.status === 'draft';
-                      const isThinContent =
-                        (post.content || '').trim().length < 900 ||
-                        (post.title || '').startsWith('How to Optimize ') ||
-                        (post.content || '').includes('Streaming entertainment has undergone a massive evolution');
+                      const seoSignals = analyzePostSeoSignals(post);
+                      const rewriteKey = `${postLang}-${post.id || post.slug}`;
+                      const isRewritingThis = rewritingPostKey === rewriteKey;
                       return (
                       <div 
-                        key={`${postLang}-${post.id || post.slug}`} 
+                        key={rewriteKey} 
                         className="bg-[#0f0f0f] border border-white/5 hover:border-white/15 rounded-2xl p-5 space-y-3 transition-all hover:bg-[#121212]"
                       >
                         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -1154,9 +1396,22 @@ export default function SecretSeoAdmin() {
                               }`}>
                                 {isDraft ? 'draft' : 'published'}
                               </span>
-                              {isThinContent && (
+                              <span className="text-[10px] font-mono bg-white/5 border border-white/10 text-gray-300 px-2 py-0.5 rounded-full tabular-nums">
+                                {seoSignals.wordCount} words
+                              </span>
+                              {seoSignals.hasFaqSchema && (
+                                <span className="text-[10px] font-bold bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 px-2 py-0.5 rounded-full">
+                                  FAQ Schema ✓
+                                </span>
+                              )}
+                              {seoSignals.hasHowToSchema && (
+                                <span className="text-[10px] font-bold bg-sky-500/10 border border-sky-500/25 text-sky-300 px-2 py-0.5 rounded-full">
+                                  HowTo Schema ✓
+                                </span>
+                              )}
+                              {seoSignals.isThinContent && (
                                 <span className="text-[10px] font-bold bg-orange-500/10 border border-orange-500/30 text-orange-300 px-2 py-0.5 rounded-full">
-                                  Thin SEO — Consider Rewrite
+                                  Thin SEO — Rewrite In-Place
                                 </span>
                               )}
                             </div>
@@ -1176,6 +1431,22 @@ export default function SecretSeoAdmin() {
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleGenerateContent(post.title, postLang, undefined, {
+                                  slug: post.slug,
+                                  id: post.id,
+                                  status: isDraft ? 'draft' : 'published',
+                                })
+                              }
+                              disabled={generationLoading}
+                              className="flex items-center gap-1.5 text-xs bg-[#FF1E27]/15 hover:bg-[#FF1E27]/25 text-[#FF6B71] hover:text-white px-3 py-1.5 rounded-lg border border-[#FF1E27]/30 transition-colors cursor-pointer font-bold disabled:opacity-50"
+                              title="Regenerate article content with Gemini AI while keeping the exact indexed URL"
+                            >
+                              {isRewritingThis ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                              {isRewritingThis ? 'Rewriting...' : 'AI Rewrite'}
+                            </button>
                             <button
                               type="button"
                               onClick={() => handleTogglePublish(post)}
@@ -1264,7 +1535,40 @@ export default function SecretSeoAdmin() {
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label="Filter queue by status"
+                        value={queryFilter}
+                        onChange={(e) => setQueryFilter(e.target.value)}
+                        className="px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-[#FF1E27]"
+                      >
+                        <option value="all">All Status ({queries.length})</option>
+                        <option value="pending">Pending ({queries.filter(q => q.status === 'pending').length})</option>
+                        <option value="researched">Researched ({queries.filter(q => q.status === 'researched').length})</option>
+                        <option value="completed">Completed ({queries.filter(q => q.status === 'completed').length})</option>
+                        <option value="failed">Failed ({queries.filter(q => q.status === 'failed').length})</option>
+                      </select>
+                      <select
+                        aria-label="Filter queue by language"
+                        value={queryLangFilter}
+                        onChange={(e) => setQueryLangFilter(e.target.value as 'all' | Language)}
+                        className="px-3 py-2 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-[#FF1E27]"
+                      >
+                        <option value="all">All Languages</option>
+                        {adminLanguages.map((langOpt) => (
+                          <option key={langOpt.code} value={langOpt.code}>
+                            {langOpt.code.toUpperCase()}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setShowBulkImport(prev => !prev)}
+                        className="flex items-center gap-1.5 px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <PlusCircle size={13} className="text-yellow-400" />
+                        {showBulkImport ? 'Close Bulk' : 'Bulk Import'}
+                      </button>
                       <button
                         onClick={() => handleRunSearch()}
                         disabled={loading || queries.filter(q => q.status === 'pending').length === 0}
@@ -1305,6 +1609,31 @@ export default function SecretSeoAdmin() {
                       Add Keyword
                     </button>
                   </form>
+
+                  {showBulkImport && (
+                    <form onSubmit={handleBulkAddQueries} className="pt-3 border-t border-white/10 space-y-2">
+                      <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider block">
+                        Paste multiple keywords ({newQueryLang.toUpperCase()}) — one per line (duplicates blocked automatically):
+                      </label>
+                      <textarea
+                        rows={4}
+                        value={bulkKeywords}
+                        onChange={(e) => setBulkKeywords(e.target.value)}
+                        placeholder={'Best 4K IPTV service with 24 hour free test before buying\nSetup UHF App on Apple TV 4K with Xtream Codes\nFormuler Z11 Pro Max MYTVOnline3 4K guide'}
+                        className="w-full px-4 py-2.5 bg-[#0a0a0a] border border-white/10 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-yellow-500/50 resize-y"
+                      />
+                      <div className="flex justify-end">
+                        <button
+                          type="submit"
+                          disabled={bulkImportLoading || !bulkKeywords.trim()}
+                          className="flex items-center gap-1.5 px-4 py-2 bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300 rounded-xl text-xs font-bold border border-yellow-500/30 cursor-pointer disabled:opacity-50"
+                        >
+                          {bulkImportLoading ? <Loader2 size={13} className="animate-spin" /> : <PlusCircle size={13} />}
+                          {bulkImportLoading ? 'Importing...' : 'Import Keywords'}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
 
                 <div className="bg-[#0f0f0f] border border-white/5 rounded-2xl overflow-hidden divide-y divide-white/5">
@@ -1492,61 +1821,98 @@ export default function SecretSeoAdmin() {
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-3">
-                    {backlinks.map(item => (
-                      <div
-                        key={item.id}
-                        className="bg-[#0f0f0f] border border-white/5 hover:border-white/15 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs text-gray-400 font-semibold">
+                        Showing {filteredBacklinks.length} of {backlinks.length} opportunities
+                      </span>
+                      <select
+                        aria-label="Filter backlinks by status"
+                        value={backlinkFilter}
+                        onChange={(e) => setBacklinkFilter(e.target.value as 'all' | BacklinkOpportunity['status'])}
+                        className="px-3 py-1.5 bg-[#0a0a0a] border border-white/10 rounded-lg text-xs text-white focus:outline-none focus:border-[#FF1E27]"
                       >
-                        <div className="space-y-1.5 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[10px] font-bold uppercase bg-white/5 border border-white/10 text-gray-300 px-2 py-0.5 rounded">
-                              {item.domain}
-                            </span>
-                            <span className="text-[10px] font-bold uppercase bg-blue-500/10 border border-blue-500/20 text-blue-300 px-2 py-0.5 rounded">
-                              {item.category}
-                            </span>
+                        <option value="all">All Status ({backlinks.length})</option>
+                        <option value="new">New ({backlinks.filter(b => b.status === 'new').length})</option>
+                        <option value="contacted">Contacted ({backlinks.filter(b => b.status === 'contacted').length})</option>
+                        <option value="placed">Placed ({backlinks.filter(b => b.status === 'placed').length})</option>
+                        <option value="ignored">Ignored ({backlinks.filter(b => b.status === 'ignored').length})</option>
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3">
+                      {filteredBacklinks.map(item => (
+                        <div
+                          key={item.id}
+                          className="bg-[#0f0f0f] border border-white/5 hover:border-white/15 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4"
+                        >
+                          <div className="space-y-1.5 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[10px] font-bold uppercase bg-white/5 border border-white/10 text-gray-300 px-2 py-0.5 rounded">
+                                {item.domain}
+                              </span>
+                              <span className="text-[10px] font-bold uppercase bg-blue-500/10 border border-blue-500/20 text-blue-300 px-2 py-0.5 rounded">
+                                {item.category}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-bold text-white leading-snug">
+                              <a
+                                href={item.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:text-[#FF1E27] transition-colors inline-flex items-center gap-1.5"
+                              >
+                                {item.title}
+                                <ExternalLink size={13} className="shrink-0 text-gray-500" />
+                              </a>
+                            </h4>
+                            {item.snippet && <p className="text-xs text-gray-400 leading-relaxed">{item.snippet}</p>}
+                            <p className="text-[10px] font-mono text-gray-600 break-all">{item.url}</p>
                           </div>
-                          <h4 className="text-sm font-bold text-white leading-snug">
-                            <a
-                              href={item.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="hover:text-[#FF1E27] transition-colors inline-flex items-center gap-1.5"
-                            >
-                              {item.title}
-                              <ExternalLink size={13} className="shrink-0 text-gray-500" />
-                            </a>
-                          </h4>
-                          {item.snippet && <p className="text-xs text-gray-400 leading-relaxed">{item.snippet}</p>}
-                          <p className="text-[10px] font-mono text-gray-600 break-all">{item.url}</p>
-                        </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <select
-                            aria-label="Backlink outreach status"
-                            value={item.status}
-                            onChange={e =>
-                              handleUpdateBacklinkStatus(item.id, e.target.value as BacklinkOpportunity['status'])
-                            }
-                            className="bg-[#0a0a0a] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
-                          >
-                            <option value="new">New</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="placed">Backlink Placed</option>
-                            <option value="ignored">Ignored</option>
-                          </select>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteBacklink(item.id)}
-                            className="p-2 text-gray-500 hover:text-red-400 bg-white/5 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
-                            aria-label="Delete backlink target"
-                          >
-                            <Trash2 size={13} />
-                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyBacklinkPitch(item)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg text-xs font-semibold text-gray-200 cursor-pointer transition-colors"
+                              title="Copy natural outreach reply / comment with RedStream guide URL"
+                            >
+                              {copiedBacklinkId === item.id ? (
+                                <>
+                                  <Check size={12} className="text-green-400" />
+                                  <span className="text-green-400">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy size={12} />
+                                  <span>Pitch</span>
+                                </>
+                              )}
+                            </button>
+                            <select
+                              aria-label="Backlink outreach status"
+                              value={item.status}
+                              onChange={e =>
+                                handleUpdateBacklinkStatus(item.id, e.target.value as BacklinkOpportunity['status'])
+                              }
+                              className="bg-[#0a0a0a] border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none focus:border-[#FF1E27]"
+                            >
+                              <option value="new">New</option>
+                              <option value="contacted">Contacted</option>
+                              <option value="placed">Backlink Placed</option>
+                              <option value="ignored">Ignored</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBacklink(item.id)}
+                              className="p-2 text-gray-500 hover:text-red-400 bg-white/5 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                              aria-label="Delete backlink target"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1616,6 +1982,36 @@ export default function SecretSeoAdmin() {
                     onChange={(e) => setEditingPost({...editingPost, slug: e.target.value})}
                     className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF1E27] transition-colors font-mono"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block">Publication Status</label>
+                  <select
+                    aria-label="Article publication status"
+                    value={editingPost.status === 'draft' ? 'draft' : 'published'}
+                    onChange={(e) => setEditingPost({ ...editingPost, status: e.target.value as 'published' | 'draft' })}
+                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF1E27] transition-colors"
+                  >
+                    <option value="published">Published (Live + In Sitemap)</option>
+                    <option value="draft">Draft (Hidden from Sitemap)</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-wider block">Language</label>
+                  <select
+                    aria-label="Article language"
+                    value={(editingPost.lang || 'en') as Language}
+                    onChange={(e) => setEditingPost({ ...editingPost, lang: e.target.value as Language })}
+                    className="w-full bg-[#0a0a0a] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-[#FF1E27] transition-colors"
+                  >
+                    {adminLanguages.map((langOpt) => (
+                      <option key={langOpt.code} value={langOpt.code}>
+                        {langOpt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
