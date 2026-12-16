@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
   ArrowDown,
+  ArrowRight,
   Play,
   Radio,
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import { Language } from '../types';
 import { homeCopyByLang } from './HomeTranslations';
 import { useCheckout } from '../context/CheckoutContext';
 import { useGeoLocation } from '../hooks/useGeoLocation';
+import { apiUrl } from '../utils/api';
 import { COUNTRIES_DATA } from '../data/geoCountries';
 import { DEVICE_GUIDES } from '../data/deviceGuides';
 import LiveMatchesBanner from './LiveMatchesBanner';
@@ -37,6 +39,54 @@ const HERO_POSTER_WALL = [
   { title: 'Breaking Bad', src: '/1000148214-streaming-france.webp' },
 ];
 
+interface HomeLatestGuide {
+  slug: string;
+  title: string;
+  date?: string;
+  lang?: string;
+}
+
+const DEFAULT_LATEST_GUIDES_BY_LANG: Partial<Record<Language, HomeLatestGuide[]>> = {
+  en: [
+    { slug: 'best-streaming-devices-for-4k-iptv-2026', title: 'Best Streaming Devices for 4K IPTV in 2026: Hardware Benchmark', date: '2026-12-14', lang: 'en' },
+    { slug: 'ibo-player', title: 'IBO Player & IBO Player Pro Setup Guide (2026): Samsung, LG & MAC', date: '2026-12-14', lang: 'en' },
+    { slug: 'iptv-vs-cable-tv-cost-and-quality-comparison-2026', title: 'IPTV vs Cable TV in 2026: Real Annual Cost & Sports Breakdown', date: '2026-12-14', lang: 'en' },
+    { slug: 'smarter-iptv', title: 'IPTV Smarters Pro Setup Guide (2026): Xtream Codes & Multi-Screen', date: '2026-12-14', lang: 'en' },
+  ],
+  fr: [
+    { slug: 'comment-configurer-tivimate-iptv-smarters-pro-firestick', title: 'Configurer TiviMate & IPTV Smarters Pro sur Firestick & Smart TV', date: '2026-09-23', lang: 'fr' },
+    { slug: 'meilleures-alternatives-canal-plus-dazn-bein-economiser', title: 'Meilleures Alternatives à Canal+, RMC & beIN Sports (Guide 2026)', date: '2026-09-20', lang: 'fr' },
+    { slug: 'regarder-ligue-des-champions-4k-sans-coupure', title: 'Regarder la Ligue des Champions & le Football en 4K Sans Coupure', date: '2026-09-20', lang: 'fr' },
+    { slug: 'samsung-iptv', title: 'Configurer l’IPTV sur Samsung Smart TV (Tutoriel Complet 2026)', date: '2026-07-05', lang: 'fr' },
+  ],
+  ar: [
+    { slug: 'dalil-tashghil-iptv-4k-bedoun-taqtee-2026', title: 'دليل تشغيل واشتراك IPTV بدون تقطيع 4K: أفضل التطبيقات والإعدادات', date: '2026-09-23', lang: 'ar' },
+    { slug: 'samsung-iptv', title: 'كيفية تشغيل وإعداد اشتراك IPTV على شاشات سامسونج الذكية بدون تقطيع', date: '2026-07-05', lang: 'ar' },
+    { slug: 'setup-guide', title: 'الدليل الشامل لإعداد IPTV على جميع الأجهزة الذكية 2026', date: '2026-07-01', lang: 'ar' },
+    { slug: 'future-of-streaming', title: 'مستقبل البث التلفزيوني وأبرز اتجاهات IPTV في عام 2026', date: '2026-07-04', lang: 'ar' },
+  ],
+};
+
+function getInitialLatestGuides(lang: Language): HomeLatestGuide[] {
+  return (
+    DEFAULT_LATEST_GUIDES_BY_LANG[lang] || [
+      { slug: 'samsung-iptv', title: 'Samsung Smart TV IPTV Setup Guide (2026)', date: '2026-07-05', lang },
+      { slug: 'setup-guide', title: 'Complete IPTV Setup Guide for All Devices (2026)', date: '2026-07-01', lang },
+      { slug: 'future-of-streaming', title: '4K Streaming & IPTV Performance Trends 2026', date: '2026-07-04', lang },
+    ]
+  );
+}
+
+const LATEST_GUIDES_TITLE_BY_LANG: Record<Language, string> = {
+  en: 'Latest 4K IPTV Guides & Setup Tutorials',
+  fr: 'Derniers Guides IPTV 4K & Tutoriels',
+  ar: 'أحدث أدلة وشروحات IPTV 4K',
+  es: 'Últimas Guías IPTV 4K y Tutoriales',
+  de: 'Neueste 4K IPTV Anleitungen & Guides',
+  nl: 'Laatste 4K IPTV Gidsen & Handleidingen',
+  ru: 'Новые 4K IPTV инструкции и гайды',
+};
+
 interface HomeProps {
   currentLang?: Language;
   onChangeLanguage?: (lang: Language) => void;
@@ -47,7 +97,24 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
   useGeoLocation();
   const { openCheckout } = useCheckout();
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [latestGuides, setLatestGuides] = useState<HomeLatestGuide[]>(() => getInitialLatestGuides(currentLang));
   const copy = homeCopyByLang[currentLang] || homeCopyByLang.en;
+
+  useEffect(() => {
+    setLatestGuides(getInitialLatestGuides(currentLang));
+    let active = true;
+    fetch(apiUrl(`/api/seo/blog-posts?lang=${encodeURIComponent(currentLang)}`), { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : null))
+      .then((data: { success?: boolean; posts?: HomeLatestGuide[] } | null) => {
+        if (active && data?.success && Array.isArray(data.posts) && data.posts.length > 0) {
+          setLatestGuides(data.posts.slice(0, 4));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentLang]);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -339,6 +406,39 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
               >
                 Live 4K Sports Schedule
               </Link>
+            </div>
+          </div>
+
+          {/* Fresh Crawl Rail: Latest 4 Published Guides (links directly from / for fast Googlebot discovery) */}
+          <div className="lg:col-span-12 rounded-2xl bg-[#0e0e14] border border-white/[0.08] p-6 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-lg font-extrabold text-white tracking-tight">
+                {LATEST_GUIDES_TITLE_BY_LANG[currentLang] || LATEST_GUIDES_TITLE_BY_LANG.en}
+              </h2>
+              <Link
+                to={`/${currentLang}/blog`}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#FF1E27] hover:text-white transition-colors shrink-0"
+              >
+                <span>All Guides</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {latestGuides.slice(0, 4).map(guide => (
+                <Link
+                  key={`${guide.lang || currentLang}-${guide.slug}`}
+                  to={`/${guide.lang || currentLang}/blog/${guide.slug}`}
+                  className="group min-h-[104px] rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/[0.08] hover:border-[#FF1E27]/40 p-4 flex flex-col justify-between gap-2 transition-colors"
+                >
+                  <span className="text-xs font-bold text-zinc-100 group-hover:text-white line-clamp-2 leading-snug">
+                    {guide.title}
+                  </span>
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                    <span className="font-mono tabular-nums">{guide.date || '2026'}</span>
+                    <span className="text-[#FF1E27] font-semibold">Read Guide →</span>
+                  </div>
+                </Link>
+              ))}
             </div>
           </div>
         </div>

@@ -87,12 +87,24 @@ interface StudioMeta {
   autoBlogStatus: 'published' | 'draft';
   autoBlogLangs: string;
   availableModels: string[];
+  indexNowKeyFile?: string;
   cronState?: {
     last_auto_run_at?: string;
     last_lang?: Language;
     last_slug?: string;
     last_status?: string;
     last_error?: string;
+  };
+  indexingState?: {
+    last_ping_at?: string;
+    last_ping_count?: number;
+    websub_ok?: boolean;
+    websub_status?: number;
+    websub_message?: string;
+    indexnow_ok?: boolean;
+    indexnow_status?: number;
+    indexnow_message?: string;
+    total_pings?: number;
   };
 }
 
@@ -154,6 +166,9 @@ export default function SecretSeoAdmin() {
   const [generationLoading, setGenerationLoading] = useState(false);
   const [rewritingPostKey, setRewritingPostKey] = useState<string | null>(null);
   const [cronLoading, setCronLoading] = useState(false);
+  const [pingLoading, setPingLoading] = useState(false);
+  const [showIndexDrawer, setShowIndexDrawer] = useState(false);
+  const [customIndexUrls, setCustomIndexUrls] = useState('');
 
   // Google Dorks Scanner States
   const [customDork, setCustomDork] = useState('');
@@ -468,6 +483,40 @@ export default function SecretSeoAdmin() {
       setMessage(msg);
     } finally {
       setCronLoading(false);
+    }
+  };
+
+  // Rapid Search Engine Indexing (Google WebSub RSS hub + IndexNow Bing/Yandex/ChatGPT)
+  const handlePingRapidIndex = async (customList?: string[]) => {
+    setPingLoading(true);
+    setStatus('idle');
+    setMessage('');
+    try {
+      const response = await fetch(apiUrl('/api/seo/ping-index'), {
+        credentials: 'include',
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken,
+        },
+        body: JSON.stringify({
+          urls: customList && customList.length > 0 ? customList : undefined,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Rapid index ping failed');
+      setStatus(data.success ? 'success' : 'error');
+      setMessage(data.message || 'WebSub & IndexNow pinged.');
+      if (customList && customList.length > 0) {
+        setCustomIndexUrls('');
+      }
+      fetchSeoData();
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : 'Failed to ping rapid indexing endpoints.';
+      setStatus('error');
+      setMessage(msg);
+    } finally {
+      setPingLoading(false);
     }
   };
 
@@ -1045,40 +1094,126 @@ export default function SecretSeoAdmin() {
 
             {/* Live Engine Health & Scheduler Bar */}
             {studioMeta && (
-              <div className="bg-[#0c0c0e] border border-white/10 rounded-2xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="flex flex-wrap items-center gap-3 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-gray-200">
-                    <Activity size={14} className="text-[#FF1E27]" />
-                    Engine Diagnostics:
-                  </span>
-                  <span className={`px-2.5 py-1 rounded-lg border font-semibold ${studioMeta.hasGeminiKey ? 'bg-green-500/10 border-green-500/20 text-green-300' : 'bg-red-500/10 border-red-500/20 text-red-300'}`}>
-                    Gemini AI: {studioMeta.hasGeminiKey ? 'Ready' : 'Key Missing'}
-                  </span>
-                  <span className={`px-2.5 py-1 rounded-lg border font-semibold ${studioMeta.hasSerpApiKey ? 'bg-green-500/10 border-green-500/20 text-green-300' : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-300'}`}>
-                    SerpAPI: {studioMeta.hasSerpApiKey ? 'Connected' : 'Missing'}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-gray-300 font-mono text-[11px]">
-                    Active Model: {studioMeta.availableModels[0] || 'gemini-3.5-flash-lite'}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-gray-300 text-[11px]">
-                    Auto-Cron: {studioMeta.autoCronEnabled ? `ON (${studioMeta.autoBlogLangs} • ${studioMeta.autoBlogStatus})` : 'OFF'}
-                  </span>
-                  {studioMeta.cronState?.last_auto_run_at && (
-                    <span className="text-[11px] text-gray-400">
-                      Last Run: {new Date(studioMeta.cronState.last_auto_run_at).toLocaleString()} ({studioMeta.cronState.last_status || 'ok'})
+              <div className="space-y-3">
+                <div className="bg-[#0c0c0e] border border-white/10 rounded-2xl px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-3 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-gray-200">
+                      <Activity size={14} className="text-[#FF1E27]" />
+                      Engine Diagnostics:
                     </span>
-                  )}
+                    <span className={`px-2.5 py-1 rounded-lg border font-semibold ${studioMeta.hasGeminiKey ? 'bg-green-500/10 border-green-500/20 text-green-300' : 'bg-red-500/10 border-red-500/20 text-red-300'}`}>
+                      Gemini AI: {studioMeta.hasGeminiKey ? 'Ready' : 'Key Missing'}
+                    </span>
+                    <span className={`px-2.5 py-1 rounded-lg border font-semibold ${studioMeta.hasSerpApiKey ? 'bg-green-500/10 border-green-500/20 text-green-300' : 'bg-yellow-500/10 border-yellow-500/20 text-yellow-300'}`}>
+                      SerpAPI: {studioMeta.hasSerpApiKey ? 'Connected' : 'Missing'}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-gray-300 font-mono text-[11px]">
+                      Active Model: {studioMeta.availableModels[0] || 'gemini-3.5-flash-lite'}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/5 text-gray-300 text-[11px]">
+                      Auto-Cron: {studioMeta.autoCronEnabled ? `ON (${studioMeta.autoBlogLangs} • ${studioMeta.autoBlogStatus})` : 'OFF'}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg border border-emerald-500/25 bg-emerald-500/10 text-emerald-300 text-[11px] font-semibold">
+                      WebSub + IndexNow: Ready {studioMeta.indexingState?.total_pings ? `(${studioMeta.indexingState.total_pings} pings)` : ''}
+                    </span>
+                    {studioMeta.cronState?.last_auto_run_at && (
+                      <span className="text-[11px] text-gray-400">
+                        Last Run: {new Date(studioMeta.cronState.last_auto_run_at).toLocaleString()} ({studioMeta.cronState.last_status || 'ok'})
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowIndexDrawer(prev => !prev)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-xs font-bold text-emerald-300 transition-all cursor-pointer active:scale-[0.98]"
+                    >
+                      <TrendingUp size={13} />
+                      {showIndexDrawer ? 'Hide Rapid Indexing' : 'Rapid Indexing'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRunCronNow}
+                      disabled={cronLoading || generationLoading}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#FF1E27]/40 rounded-xl text-xs font-bold text-white transition-all cursor-pointer disabled:opacity-50 shrink-0 active:scale-[0.98]"
+                    >
+                      {cronLoading ? <Loader2 size={13} className="animate-spin text-[#FF1E27]" /> : <Zap size={13} className="text-[#FF1E27]" />}
+                      {cronLoading ? 'Running Pipeline...' : 'Run Scheduled Pipeline Now'}
+                    </button>
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleRunCronNow}
-                  disabled={cronLoading || generationLoading}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#FF1E27]/40 rounded-xl text-xs font-bold text-white transition-all cursor-pointer disabled:opacity-50 shrink-0 active:scale-[0.98]"
-                >
-                  {cronLoading ? <Loader2 size={13} className="animate-spin text-[#FF1E27]" /> : <Zap size={13} className="text-[#FF1E27]" />}
-                  {cronLoading ? 'Running Pipeline...' : 'Run Scheduled Pipeline Now'}
-                </button>
+                {showIndexDrawer && (
+                  <div className="bg-[#0e1015] border border-emerald-500/25 rounded-2xl p-5 space-y-4">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <TrendingUp size={15} className="text-emerald-400" />
+                          Rapid Search Indexing (Google WebSub Feed + IndexNow API)
+                        </h3>
+                        <p className="text-xs text-gray-400">
+                          Pings Google Feedfetcher via <code className="text-emerald-300 font-mono">/feed.xml</code> and submits instant URLs to Bing, Yandex, and ChatGPT Search via IndexNow.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 text-[11px]">
+                        <a href="/feed.xml" target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 flex items-center gap-1">
+                          /feed.xml <ExternalLink size={11} />
+                        </a>
+                        {studioMeta.indexNowKeyFile && (
+                          <a href={`/${studioMeta.indexNowKeyFile}`} target="_blank" rel="noopener noreferrer" className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-mono flex items-center gap-1">
+                            Key File <ExternalLink size={11} />
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handlePingRapidIndex()}
+                          disabled={pingLoading}
+                          className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {pingLoading ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+                          {pingLoading ? 'Pinging Engines...' : 'Ping All Priority Pages'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {studioMeta.indexingState?.last_ping_at && (
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] bg-black/40 border border-white/5 rounded-xl px-3.5 py-2.5 text-gray-300">
+                        <span>Last Ping: {new Date(studioMeta.indexingState.last_ping_at).toLocaleString()}</span>
+                        <span className={studioMeta.indexingState.websub_ok ? 'text-emerald-400' : 'text-yellow-400'}>
+                          WebSub: {studioMeta.indexingState.websub_message || 'pending'}
+                        </span>
+                        <span className={studioMeta.indexingState.indexnow_ok ? 'text-emerald-400' : 'text-yellow-400'}>
+                          IndexNow: {studioMeta.indexingState.indexnow_message || 'pending'}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <textarea
+                        rows={2}
+                        value={customIndexUrls}
+                        onChange={e => setCustomIndexUrls(e.target.value)}
+                        placeholder="Optional: paste specific URLs to ping immediately (one per line, e.g. https://www.red-stream.store/iptv-maroc)..."
+                        className="flex-1 px-3.5 py-2 bg-[#08090c] border border-white/10 rounded-xl text-xs text-white font-mono focus:outline-none focus:border-emerald-500/50 resize-y"
+                      />
+                      <button
+                        type="button"
+                        disabled={pingLoading || !customIndexUrls.trim()}
+                        onClick={() => {
+                          const list = customIndexUrls
+                            .split(/\r?\n/)
+                            .map(u => u.trim())
+                            .filter(Boolean);
+                          if (list.length > 0) handlePingRapidIndex(list);
+                        }}
+                        className="px-4 py-2 bg-white/5 hover:bg-emerald-500/20 border border-white/15 hover:border-emerald-500/40 rounded-xl text-xs font-bold text-white cursor-pointer disabled:opacity-40 whitespace-nowrap"
+                      >
+                        Ping Custom URLs
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

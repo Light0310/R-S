@@ -11,6 +11,7 @@
 - [Device Compatibility](https://www.red-stream.store/#devices): Compatible setup for Smart TVs, Firestick, Android, iOS, Windows, and MAG boxes.
 - [Frequently Asked Questions](https://www.red-stream.store/#faq): Common questions regarding activation, channel lists, and anti-freeze technology.
 - [HTML Sitemap](https://www.red-stream.store/sitemap): Comprehensive directory of all website pages and multilingual content.
+- [RSS 2.0 & WebSub Crawl Feed](https://www.red-stream.store/feed.xml): Live XML feed of newly published 4K IPTV guides and updates.
 - [Blog & Guides](https://www.red-stream.store/en/blog): Installation tutorials, streaming setups, and troubleshooting guides.
 - [TiviMate Firestick Setup Guide](https://www.red-stream.store/en/blog/tivimate-premium-firestick-setup-anti-buffering-guide): Step-by-step TiviMate setup on Firestick for zero buffering.
 - [French Setup Guide](https://www.red-stream.store/fr/blog/comment-configurer-tivimate-iptv-smarters-pro-firestick): Configuration TiviMate & IPTV Smarters Pro en français.

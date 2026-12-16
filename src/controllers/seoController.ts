@@ -6,6 +6,7 @@ import {
   researchSeoQuery,
 } from '../services/seoQueue';
 import { resolveGeminiModelCandidates } from '../services/contentGenerator';
+import { getIndexingMetaState, getIndexNowKey } from '../services/indexingService';
 
 /**
  * Initializes the Firestore-backed SEO keyword queue with curated starter topics if empty.
@@ -41,7 +42,11 @@ export const executeSearchIntegration = async (req: Request, res: Response): Pro
  */
 export const getStoredSeoResults = async (_req: Request, res: Response): Promise<void> => {
   try {
-    const [data, cronState] = await Promise.all([getSeoQueueData(), getCronMetaState()]);
+    const [data, cronState, indexingState] = await Promise.all([
+      getSeoQueueData(),
+      getCronMetaState(),
+      getIndexingMetaState(),
+    ]);
     res.status(200).json({
       ...data,
       meta: {
@@ -51,7 +56,9 @@ export const getStoredSeoResults = async (_req: Request, res: Response): Promise
         autoBlogStatus: process.env.AUTO_BLOG_STATUS === 'published' ? 'published' : 'draft',
         autoBlogLangs: process.env.AUTO_BLOG_LANGS || 'en,fr',
         availableModels: resolveGeminiModelCandidates(),
+        indexNowKeyFile: `${getIndexNowKey()}.txt`,
         cronState,
+        indexingState,
       },
     });
   } catch (error: unknown) {

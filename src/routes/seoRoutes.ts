@@ -14,6 +14,8 @@ import {
   runGoogleDorkScan,
   updateBacklinkStatus,
 } from '../services/seoQueue';
+import { collectPrioritySiteUrls, pingRapidIndexing } from '../services/indexingService';
+import { BASE_ORIGIN } from '../utils/schemaBuilder';
 import { runScheduledSeoPipeline } from '../utils/cronScheduler';
 
 const router = Router();
@@ -88,6 +90,14 @@ router.post('/generate-content', adminAuthMiddleware, async (req: Request, res: 
       res.status(400).json(result);
       return;
     }
+    if (result.post && result.post.status !== 'draft') {
+      const postLang = result.post.lang || 'en';
+      void pingRapidIndexing([
+        `${BASE_ORIGIN}/${postLang}/blog/${result.post.slug}`,
+        `${BASE_ORIGIN}/${postLang}/blog`,
+        `${BASE_ORIGIN}/`,
+      ]);
+    }
     res.json(result);
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -102,6 +112,31 @@ router.post('/cron-tick', adminAuthMiddleware, async (req: Request, res: Respons
     const force = Boolean(req.body?.force);
     const result = await runScheduledSeoPipeline(force);
     res.json({ success: true, ...result });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : String(error);
+    res.status(500).json({ success: false, message: msg });
+  }
+});
+
+// POST /ping-index - Rapid indexing via Google WebSub (RSS) + IndexNow (Bing/Yandex/ChatGPT Search)
+router.post('/ping-index', adminAuthMiddleware, async (req: Request, res: Response) => {
+  try {
+    const customUrls = Array.isArray(req.body?.urls)
+      ? req.body.urls.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
+      : [];
+
+    let urlsToPing = customUrls;
+    if (urlsToPing.length === 0) {
+      const posts = await getAllBlogPosts('all', false);
+      urlsToPing = collectPrioritySiteUrls(posts, BASE_ORIGIN);
+    }
+
+    const report = await pingRapidIndexing(urlsToPing, BASE_ORIGIN);
+    res.json({
+      success: report.success,
+      message: `${report.websub.message} • ${report.indexnow.message}`,
+      ...report,
+    });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
     res.status(500).json({ success: false, message: msg });
@@ -327,6 +362,13 @@ router.put('/blog-posts/:id', adminAuthMiddleware, async (req: Request, res: Res
     if (!updated) {
       res.status(404).json({ success: false, message: 'Blog post not found' });
       return;
+    }
+    if (updated.status !== 'draft') {
+      const postLang = updated.lang || 'en';
+      void pingRapidIndexing([
+        `${BASE_ORIGIN}/${postLang}/blog/${updated.slug}`,
+        `${BASE_ORIGIN}/${postLang}/blog`,
+      ]);
     }
     res.json({ success: true, post: updated, message: 'Post updated successfully' });
   } catch (error: unknown) {

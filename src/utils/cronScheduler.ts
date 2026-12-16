@@ -8,6 +8,8 @@ import {
   researchSeoQuery,
   updateCronMetaState,
 } from '../services/seoQueue';
+import { pingRapidIndexing } from '../services/indexingService';
+import { BASE_ORIGIN } from './schemaBuilder';
 import { Language } from '../types';
 
 let isJobRunning = false;
@@ -76,6 +78,15 @@ export async function runScheduledSeoPipeline(force = false): Promise<{
 
     console.log(`[SEO Cron] Running AI generation (lang=${targetLang}, status=${autoStatus})...`);
     const result = await executeAutoContentGeneration(undefined, targetLang, autoStatus);
+
+    if (result.success && result.post && autoStatus === 'published') {
+      const pLang = result.post.lang || targetLang;
+      void pingRapidIndexing([
+        `${BASE_ORIGIN}/${pLang}/blog/${result.post.slug}`,
+        `${BASE_ORIGIN}/${pLang}/blog`,
+        `${BASE_ORIGIN}/`,
+      ]);
+    }
 
     await updateCronMetaState({
       last_auto_run_at: new Date().toISOString(),

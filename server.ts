@@ -11,6 +11,7 @@ import { getAllBlogPosts, getBlogPostBySlug } from './src/services/blogStorage';
 import { COUNTRIES_DATA } from './src/data/geoCountries';
 import { DEVICE_SLUGS } from './src/data/deviceGuides';
 import { LIVE_MATCHES } from './src/data/liveMatches';
+import { buildRssFeedXml, getIndexNowKey } from './src/services/indexingService';
 import {
   BASE_ORIGIN,
   buildBlogPostSchema,
@@ -254,6 +255,32 @@ Sitemap: ${baseUrl}/sitemap.xml
       return res.sendFile(fullPath);
     }
     res.status(404).send('Not found');
+  });
+
+  // Dynamic RSS 2.0 + Google WebSub Feed for rapid crawl discovery
+  app.get('/feed.xml', async (req, res) => {
+    try {
+      const host = req.get('X-Forwarded-Host') || req.get('host') || 'www.red-stream.store';
+      const protocol = req.get('X-Forwarded-Proto') || req.protocol || 'https';
+      const baseUrl = `${protocol}://${host}`;
+      const publishedPosts = await getAllBlogPosts('all', false);
+      const xml = buildRssFeedXml(publishedPosts, baseUrl);
+      res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=900');
+      res.send(xml);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[Feed] RSS generation failure:', msg);
+      res.status(500).send('Error generating RSS feed');
+    }
+  });
+
+  // IndexNow Ownership Verification Key File
+  const indexNowKey = getIndexNowKey();
+  app.get(`/${indexNowKey}.txt`, (_req, res) => {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.send(indexNowKey);
   });
 
   app.get('/api/ping', (_req, res) => {
