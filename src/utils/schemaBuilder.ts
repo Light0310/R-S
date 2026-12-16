@@ -27,77 +27,77 @@ export interface RouteSeoPayload {
 
 const HOME_META_BY_LANG: Record<Language, { title: string; description: string }> = {
   en: {
-    title: 'RedStream™ Official | Live Sports, Cinema & 4K TV Without Buffering',
+    title: 'Best 4K IPTV Service & IPTV Subscription (2026) | RedStream™ Official',
     description:
-      'Watch 20,000+ live channels and 60,000+ 4K VOD titles on Smart TV, Firestick & Apple TV with Anti-Freeze 9.0 routing. Instant 24h test on WhatsApp.',
+      'Ranked #1 Best IPTV service in 2026. Stream 20,000+ live channels & 60,000+ VOD in 4K 60fps on Smart TV, Firestick & Apple TV with Anti-Freeze 9.0. Free 24h IPTV trial.',
   },
   fr: {
-    title: 'RedStream™ | Sport en Direct, Cinéma & TV 4K Sans Coupure',
+    title: 'Meilleur Abonnement IPTV 4K Sans Coupure (2026) | RedStream™ Officiel',
     description:
-      'Regardez 20 000+ chaînes en direct et 60 000 VOD en 4K 60 FPS sur Smart TV, Firestick et Apple TV sans blocage FAI. Test gratuit 24h via WhatsApp.',
+      'Le meilleur abonnement IPTV en 2026 : 20 000+ chaînes en direct et 60 000 VOD en 4K 60 FPS sur Smart TV, Firestick et Apple TV sans blocage FAI. Test IPTV gratuit 24h.',
   },
   ar: {
-    title: 'RedStream™ | بث مباشر للمباريات وأفلام 4K بدون تقطيع',
+    title: 'أفضل اشتراك IPTV 4K بدون تقطيع (2026) | سيرفر RedStream™ الرسمي',
     description:
-      'شاهد أكثر من 20,000 قناة مباشرة و60,000 فيلم ومسلسل بجودة 4K مع خوادم Anti-Freeze 9.0 على الشاشات الذكية والهواتف. اطلب تجربة 24 ساعة عبر واتساب.',
+      'أفضل اشتراك IPTV لمشاهدة المباريات والأفلام بجودة 4K: أكثر من 20,000 قناة و60,000 فيلم على الشاشات الذكية والهواتف بخوادم Anti-Freeze 9.0. اطلب تجربة 24 ساعة.',
   },
   es: {
-    title: 'RedStream™ | Deportes en Vivo, Cine y TV 4K Sin Cortes',
+    title: 'Mejor Servicio IPTV y Suscripción 4K Sin Cortes (2026) | RedStream™',
     description:
-      'Disfruta de más de 20.000 canales en directo y 60.000 VOD en 4K 60FPS en Smart TV, Firestick y Apple TV con Anti-Freeze 9.0. Prueba 24h por WhatsApp.',
+      'El mejor servicio IPTV estable de 2026: más de 20.000 canales en vivo y 60.000 VOD en 4K 60FPS para Smart TV, Firestick y Apple TV con Anti-Freeze 9.0. Prueba IPTV 24h.',
   },
   de: {
-    title: 'RedStream™ | Live-Sport, Kino & 4K TV Ohne Ruckeln',
+    title: 'Bestes 4K IPTV Abo & IPTV Anbieter Ohne Ruckeln (2026) | RedStream™',
     description:
-      'Über 20.000 Live-Sender und 60.000 VOD-Titel in nativem 4K 60 FPS für Smart TV, Firestick und Apple TV. 24h-Testzugang direkt per WhatsApp.',
+      'Testsieger 4K IPTV Anbieter 2026: Über 20.000 Live-Sender und 60.000 VOD-Titel in nativem 4K 60 FPS für Smart TV, Firestick und Apple TV. 24h IPTV-Test per WhatsApp.',
   },
   nl: {
-    title: 'RedStream™ | Live Sport, Cinema & 4K TV Zonder Haperingen',
+    title: 'Beste IPTV Abonnement 4K Zonder Haperen (2026) | RedStream™',
     description:
-      'Bekijk 20.000+ live zenders en 60.000+ films in 4K 60 FPS op Smart TV, Firestick en Apple TV met Anti-Freeze 9.0. Vraag een 24-uurs test aan via WhatsApp.',
+      'Het beste 4K IPTV abonnement in 2026: 20.000+ live zenders en 60.000+ films in 4K 60 FPS op Smart TV, Firestick en Apple TV met Anti-Freeze 9.0. Vraag 24u IPTV test aan.',
   },
   ru: {
-    title: 'RedStream™ | Прямой спорт, кино и 4K ТВ без буферизации',
+    title: 'Лучшее 4K IPTV и стабильная подписка без буферизации (2026) | RedStream™',
     description:
-      'Более 20 000 прямых каналов и 60 000 фильмов в 4K 60 FPS для Smart TV, Firestick и Apple TV с серверами Anti-Freeze 9.0. Тест 24 часа в WhatsApp.',
+      'Лучший IPTV сервис 2026 года: более 20 000 прямых каналов и 60 000 фильмов в 4K 60 FPS для Smart TV, Firestick и Apple TV с Anti-Freeze 9.0. Тест IPTV 24 часа.',
   },
 };
 
 const BLOG_INDEX_META_BY_LANG: Record<Language, { title: string; description: string }> = {
   en: {
-    title: 'Streaming Guides, Setup Tutorials & 4K Benchmarks | RedStream™ Blog',
+    title: 'IPTV Setup Guides, TiviMate & Firestick Tutorials | RedStream™ Blog',
     description:
-      'Engineering tutorials for Firestick 4K, TiviMate, Samsung Tizen, LG webOS, and zero-buffering live sports optimization.',
+      'Engineering tutorials for Firestick 4K, TiviMate, IPTV Smarters Pro, Samsung Tizen, LG webOS, and zero-buffering live sports optimization.',
   },
   fr: {
-    title: 'Guides Streaming, Tutoriels Smart TV & 4K | Blog RedStream™',
+    title: 'Guides IPTV, Tutoriels TiviMate & Smart TV 4K | Blog RedStream™',
     description:
-      'Tutoriels pratiques pour configurer TiviMate, IBO Player, IPTV Smarters, Samsung Tizen et Firestick 4K sans coupure.',
+      'Tutoriels pratiques pour configurer votre abonnement IPTV sur TiviMate, IBO Player, IPTV Smarters, Samsung Tizen et Firestick 4K sans coupure.',
   },
   ar: {
-    title: 'أدلة البث وشروحات الشاشات الذكية 4K | مدونة RedStream™',
+    title: 'شروحات إعداد IPTV وتطبيقات الشاشات الذكية 4K | مدونة RedStream™',
     description:
-      'شروحات عملية لضبط تطبيقات البث على شاشات سامسونج و LG وأجهزة Firestick ومشاهدة المباريات بدون تقطيع.',
+      'أدلة تشغيل IPTV على شاشات سامسونج و LG وأجهزة Firestick وتطبيقات TiviMate و IBO Player بدون تقطيع.',
   },
   es: {
-    title: 'Guías de Streaming y Tutoriales Smart TV 4K | Blog RedStream™',
+    title: 'Guías IPTV, Tutoriales TiviMate y Smart TV 4K | Blog RedStream™',
     description:
-      'Tutoriales prácticos para configurar TiviMate, IPTV Smarters y Smart TVs para ver fútbol y cine en 4K sin cortes.',
+      'Tutoriales prácticos para configurar IPTV en TiviMate, IPTV Smarters y Smart TVs para ver fútbol y cine en 4K sin cortes.',
   },
   de: {
-    title: 'Streaming-Guides & Smart-TV-Anleitungen 4K | RedStream™ Blog',
+    title: 'IPTV-Anleitungen, TiviMate & Smart-TV-Guides 4K | RedStream™ Blog',
     description:
-      'Schritt-für-Schritt-Anleitungen für Firestick 4K Max, Samsung Tizen, LG webOS, TiviMate und ruckelfreien Live-Sport.',
+      'Schritt-für-Schritt-Anleitungen für IPTV auf Firestick 4K Max, Samsung Tizen, LG webOS, TiviMate und ruckelfreien Live-Sport.',
   },
   nl: {
-    title: 'Streaming Gidsen & Smart TV Handleidingen 4K | RedStream™ Blog',
+    title: 'IPTV Handleidingen, TiviMate & Smart TV Gidsen 4K | RedStream™ Blog',
     description:
-      'Praktische handleidingen voor TiviMate, IBO Player, Smart TV en 4K live sport zonder haperingen.',
+      'Praktische handleidingen voor IPTV op TiviMate, IBO Player, Smart TV en 4K live sport zonder haperingen.',
   },
   ru: {
-    title: 'Гайды по настройке 4K стриминга и Smart TV | Блог RedStream™',
+    title: 'Инструкции по настройке IPTV, TiviMate и Smart TV 4K | Блог RedStream™',
     description:
-      'Подробные инструкции по настройке TiviMate, Firestick 4K, Samsung Smart TV и оптимизации 4K-трансляций.',
+      'Подробные инструкции по настройке IPTV в TiviMate, на Firestick 4K, Samsung Smart TV и оптимизации 4K-трансляций.',
   },
 };
 
@@ -196,7 +196,7 @@ export function buildHomeSchema(lang: Language, origin = BASE_ORIGIN): Record<st
     {
       '@type': 'SoftwareApplication',
       '@id': `${origin}/#app`,
-      name: 'RedStream™ 4K Streaming Platform',
+      name: 'RedStream™ Best 4K IPTV Service & Streaming Platform',
       applicationCategory: 'EntertainmentApplication',
       operatingSystem: 'Samsung Tizen, LG webOS, Amazon Fire OS, Android TV, Apple tvOS, iOS, Windows, macOS',
       url: homeUrl,

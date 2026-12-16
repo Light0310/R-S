@@ -1,6 +1,6 @@
-# RedStream™ Premium Streaming
+# RedStream™ Best 4K IPTV Service
 
-> RedStream is a premium 4K streaming service providing over 20,000 live international TV channels, 60,000 VOD movies and series, 99.9% server uptime, anti-freeze technology, and 24/7 customer support.
+> RedStream is a top-rated 4K IPTV service and subscription provider offering over 20,000 live international TV channels, 60,000 VOD movies and series, 99.9% uptime, Anti-Freeze 9.0 routing, and 24/7 customer support.
 
 - [Full Technical Specification & Documentation](https://www.red-stream.store/llms-full.txt): Complete technical guide, device configurations, network benchmarks, and plans for AI agents.
 
@@ -39,6 +39,8 @@
 - [Samsung Smart TV (Tizen OS) Guide](https://www.red-stream.store/devices/samsung-smart-tv): Native IBO Player Pro, Hot IPTV & SmartOne configuration.
 - [LG Smart TV (webOS) Guide](https://www.red-stream.store/devices/lg-webos-tv): LG Content Store setup, DNS tuning, and OLED motion optimization.
 - [Apple TV 4K (tvOS) Guide](https://www.red-stream.store/devices/apple-tv-4k): UHF, iPlayTV, Swiptv & Match Frame Rate setup.
+- [Nvidia Shield TV Pro IPTV Guide](https://www.red-stream.store/devices/nvidia-shield-pro): TiviMate Premium, AI 4K upscaling & USB DVR recording.
+- [Android TV & Google TV IPTV Guide](https://www.red-stream.store/devices/android-tv-box): Sony Bravia, TCL, Hisense, Formuler MYTVOnline3 & Downloader codes.
 
 ## Regional Country Portals (4K Feeds & Local ISPs)
 
@@ -52,6 +54,9 @@
 - [Canada IPTV Portal](https://www.red-stream.store/iptv-canada): Canada 4K NHL, TSN, Sportsnet & RDS in English & French.
 - [Italy IPTV Portal](https://www.red-stream.store/iptv-italia): Italia 4K Serie A, Sky Sport & DAZN senza blocchi.
 - [USA IPTV Portal](https://www.red-stream.store/iptv-usa): USA 4K NFL RedZone, NBA, UFC PPV & local networks.
+- [Australia IPTV Portal](https://www.red-stream.store/iptv-australia): Australia 4K AFL, NRL, Optus Sport & Telstra/Optus NBN.
+- [Ireland IPTV Portal](https://www.red-stream.store/iptv-ireland): Ireland 4K GAA, Premier League, Sky Sports & Eir Fibre.
+- [Morocco IPTV Portal](https://www.red-stream.store/iptv-maroc): Maroc 4K Botola Pro, CAF, beIN MENA & Maroc Telecom / Orange / Inwi.
 
 ## Multilingual Portals
 

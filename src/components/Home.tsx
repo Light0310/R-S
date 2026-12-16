@@ -18,6 +18,8 @@ import { Language } from '../types';
 import { homeCopyByLang } from './HomeTranslations';
 import { useCheckout } from '../context/CheckoutContext';
 import { useGeoLocation } from '../hooks/useGeoLocation';
+import { COUNTRIES_DATA } from '../data/geoCountries';
+import { DEVICE_GUIDES } from '../data/deviceGuides';
 import LiveMatchesBanner from './LiveMatchesBanner';
 import TrendingShowcase from './sections/TrendingShowcase';
 import PricingSection from './sections/PricingSection';
@@ -65,12 +67,12 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
   ];
 
   const devices = [
-    { name: 'Smart TV (Samsung)', icon: <Tv className="w-7 h-7" />, to: '/devices/samsung-smart-tv' },
+    { name: 'Samsung Smart TV', icon: <Tv className="w-7 h-7" />, to: '/devices/samsung-smart-tv' },
     { name: 'LG webOS TV', icon: <Tv className="w-7 h-7" />, to: '/devices/lg-webos-tv' },
     { name: 'Amazon Firestick 4K', icon: <Cast className="w-7 h-7" />, to: '/devices/firestick-4k-max' },
     { name: 'Apple TV 4K & iOS', icon: <Monitor className="w-7 h-7" />, to: '/devices/apple-tv-4k' },
-    { name: 'Android TV & Mobile', icon: <Smartphone className="w-7 h-7" />, to: '/en/blog' },
-    { name: 'MAG / Formuler / PC', icon: <Server className="w-7 h-7" />, to: '/devices/firestick-4k-max' },
+    { name: 'Android & Google TV', icon: <Smartphone className="w-7 h-7" />, to: '/devices/android-tv-box' },
+    { name: 'Nvidia Shield / Formuler', icon: <Server className="w-7 h-7" />, to: '/devices/nvidia-shield-pro' },
   ];
 
   return (
@@ -267,6 +269,80 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
 
       {/* 8. RESTORED VERIFIED TESTIMONIALS */}
       <TestimonialsSection title={copy.testimonialsTitle} subtitle={copy.testimonialsSubtitle} />
+
+      {/* 8.5 PROGRAMMATIC INTERNAL SEO DIRECTORY (Regional IPTV Servers + Device Guides) */}
+      <section aria-label="4K IPTV Portals and Setup Directory" className="py-14 bg-[#08080c] border-t border-white/[0.06]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 rounded-2xl bg-[#0e0e14] border border-white/[0.08] p-6 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-extrabold text-white tracking-tight">
+                Dedicated Regional 4K IPTV Servers
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Low-latency Anti-Freeze 9.0 nodes tuned per country to eliminate peak-hour ISP throttling across local sports and national channels.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {Object.values(COUNTRIES_DATA).map(country => (
+                <Link
+                  key={country.slug}
+                  to={`/iptv-${country.slug}`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-[#FF1E27]/15 border border-white/[0.08] hover:border-[#FF1E27]/40 text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+                >
+                  <span>{country.flag}</span>
+                  <span>IPTV {country.name}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 rounded-2xl bg-[#0e0e14] border border-white/[0.08] p-6 space-y-4">
+            <div className="space-y-1">
+              <h2 className="text-lg font-extrabold text-white tracking-tight">
+                IPTV Player &amp; Device Setup Guides
+              </h2>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Official Downloader codes, Xtream Codes setup, and buffer-free configuration benchmarks for 2026.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {Object.values(DEVICE_GUIDES).map(device => (
+                <Link
+                  key={device.slug}
+                  to={`/devices/${device.slug}`}
+                  className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+                >
+                  {device.name} IPTV
+                </Link>
+              ))}
+              <Link
+                to="/en/blog/best-iptv-players-firestick-codes-2026"
+                className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+              >
+                Firestick Downloader Codes
+              </Link>
+              <Link
+                to="/en/blog/ibo-player"
+                className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+              >
+                IBO Player Pro Setup
+              </Link>
+              <Link
+                to="/en/blog/iptv-vs-cable-tv-cost-and-quality-comparison-2026"
+                className="px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+              >
+                IPTV vs Cable Cost 2026
+              </Link>
+              <Link
+                to="/matches"
+                className="px-3 py-1.5 rounded-xl bg-[#FF1E27]/15 hover:bg-[#FF1E27]/25 border border-[#FF1E27]/30 text-xs font-semibold text-white transition-colors"
+              >
+                Live 4K Sports Schedule
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* 9. FAQ ACCORDION */}
       <Suspense fallback={<div className="py-16 text-center text-zinc-500 min-h-[280px]">Loading FAQ...</div>}>

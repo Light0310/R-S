@@ -54,6 +54,11 @@ export default function Footer({ currentLang }: FooterProps) {
                 </Link>
               </li>
               <li>
+                <Link to="/devices/firestick-4k-max" className="hover:text-white transition-colors">
+                  Firestick IPTV Setup
+                </Link>
+              </li>
+              <li>
                 <Link to={`/${currentLang}/blog`} className="hover:text-white transition-colors">
                   {t.navBlog} &amp; Tutorials
                 </Link>
@@ -68,15 +73,20 @@ export default function Footer({ currentLang }: FooterProps) {
 
           {/* Regional Servers */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-200">Regional Hubs</h4>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-200">Regional IPTV Hubs</h4>
             <ul className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs text-zinc-400">
-              <li><Link to="/iptv-france" className="hover:text-white transition-colors">🇫🇷 France</Link></li>
-              <li><Link to="/iptv-uk" className="hover:text-white transition-colors">🇬🇧 UK</Link></li>
-              <li><Link to="/iptv-espana" className="hover:text-white transition-colors">🇪🇸 España</Link></li>
-              <li><Link to="/iptv-germany" className="hover:text-white transition-colors">🇩🇪 Germany</Link></li>
-              <li><Link to="/iptv-belgique" className="hover:text-white transition-colors">🇧🇪 Belgique</Link></li>
-              <li><Link to="/iptv-suisse" className="hover:text-white transition-colors">🇨🇭 Suisse</Link></li>
-              <li><Link to="/iptv-netherlands" className="hover:text-white transition-colors">🇳🇱 Nederland</Link></li>
+              <li><Link to="/iptv-uk" className="hover:text-white transition-colors">🇬🇧 IPTV UK</Link></li>
+              <li><Link to="/iptv-usa" className="hover:text-white transition-colors">🇺🇸 IPTV USA</Link></li>
+              <li><Link to="/iptv-canada" className="hover:text-white transition-colors">🇨🇦 IPTV Canada</Link></li>
+              <li><Link to="/iptv-france" className="hover:text-white transition-colors">🇫🇷 IPTV France</Link></li>
+              <li><Link to="/iptv-espana" className="hover:text-white transition-colors">🇪🇸 IPTV España</Link></li>
+              <li><Link to="/iptv-germany" className="hover:text-white transition-colors">🇩🇪 IPTV Germany</Link></li>
+              <li><Link to="/iptv-italia" className="hover:text-white transition-colors">🇮🇹 IPTV Italia</Link></li>
+              <li><Link to="/iptv-belgique" className="hover:text-white transition-colors">🇧🇪 IPTV Belgique</Link></li>
+              <li><Link to="/iptv-suisse" className="hover:text-white transition-colors">🇨🇭 IPTV Suisse</Link></li>
+              <li><Link to="/iptv-netherlands" className="hover:text-white transition-colors">🇳🇱 IPTV Nederland</Link></li>
+              <li><Link to="/iptv-australia" className="hover:text-white transition-colors">🇦🇺 IPTV Australia</Link></li>
+              <li><Link to="/iptv-maroc" className="hover:text-white transition-colors">🇲🇦 IPTV Maroc</Link></li>
             </ul>
           </div>
 

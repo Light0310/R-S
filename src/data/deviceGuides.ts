@@ -143,7 +143,7 @@ export const DEVICE_GUIDES: Record<string, DeviceGuideConfig> = {
     headline: 'LG webOS Smart TV 4K Streaming Setup & Optimization Guide (2026)',
     subheadline:
       'Step-by-step LG Content Store app installation, LG OLED TruMotion tuning, and DNS optimization for zero-buffer 4K live sports without external boxes.',
-    metaTitle: 'LG Smart TV (webOS) Setup Guide (2026) — Best 4K Apps & Network Tweaks',
+    metaTitle: 'LG Smart TV (webOS) IPTV Setup Guide (2026) — Best 4K Apps & Network Tweaks',
     metaDesc:
       'Set up IBO Player Pro or Hot IPTV on LG OLED & NanoCell webOS TVs in minutes. Fix slow EPG loading and configure clean 60FPS sports playback.',
     specs: [
@@ -247,6 +247,124 @@ export const DEVICE_GUIDES: Record<string, DeviceGuideConfig> = {
         question: 'Can I test RedStream on my Apple TV and iPhone?',
         answer:
           'Yes, request a 24-hour test line on WhatsApp to verify Xtream Codes performance on your Apple TV 4K.',
+      },
+    ],
+  },
+  'nvidia-shield-pro': {
+    slug: 'nvidia-shield-pro',
+    name: 'Nvidia Shield TV Pro',
+    badge: 'Tegra X1+ • 1 Gbps LAN',
+    osName: 'Android TV 11 / Google',
+    recommendedApps: ['TiviMate Premium', 'IPTV Smarters Pro', 'Sparkle TV', 'Kodi'],
+    downloaderCode: '272483 / 78522',
+    headline: 'Best IPTV for Nvidia Shield TV Pro (2026) — AI Upscaling & 4K Multi-View',
+    subheadline:
+      'Configure TiviMate Premium, AI-Enhanced 4K Upscaling, USB/SMB DVR recording, and Multi-View sports grids on Nvidia Shield TV Pro with zero lag.',
+    metaTitle: 'Nvidia Shield TV Pro IPTV Setup Guide (2026) — Best Apps & 4K AI Settings',
+    metaDesc:
+      'Complete IPTV configuration guide for Nvidia Shield TV Pro using TiviMate Premium, Gigabit Ethernet, Dolby TrueHD passthrough, and 4K AI upscaling.',
+    specs: [
+      { label: 'Chipset & GPU', value: 'NVIDIA Tegra X1+ with Real-Time AI 4K Upscaling' },
+      { label: 'Wired Network', value: 'Built-in 1 Gbps Ethernet + Dual USB 3.0 Ports' },
+      { label: 'Top Recommended Player', value: 'TiviMate Premium (Native Play Store Install)' },
+      { label: 'Audio Format', value: 'Dolby Atmos / DTS-HD Passthrough via HDMI' },
+    ],
+    steps: [
+      {
+        name: 'Install TiviMate Directly from Google Play Store',
+        text: 'Open the Google Play Store on your Nvidia Shield TV Pro, search for TiviMate IPTV Player, and install it natively without needing sideloading.',
+      },
+      {
+        name: 'Add Your RedStream Xtream Codes Playlist',
+        text: 'Open TiviMate > Add Playlist > Xtream Codes login, and enter your Server URL, Username, and Password received via WhatsApp.',
+      },
+      {
+        name: 'Enable AI-Enhanced 4K Upscaling on Shield',
+        text: 'In Shield Settings > Display & Sound > AI Upscaling, select AI-Enhanced (Medium Detail) so 1080p 60fps sports channels upscale sharply on 4K OLED screens.',
+      },
+      {
+        name: 'Attach USB 3.0 Drive or SMB Share for Live DVR Recording',
+        text: 'Plug a USB 3.0 drive into the Shield rear port and map it inside TiviMate Settings > Other > Recording for scheduled live sports DVR.',
+      },
+    ],
+    tips: [
+      'Always wire Nvidia Shield TV Pro via Cat6 Ethernet to use full 1 Gbps bandwidth when running 4-screen Multi-View.',
+      'Set Shield Processor Mode to Max Performance and Fan Mode to Cool during multi-hour UFC or Champions League sessions.',
+    ],
+    faqs: [
+      {
+        question: 'Why is Nvidia Shield TV Pro considered the best IPTV box for TiviMate?',
+        answer:
+          'Unlike low-RAM TV sticks, Shield Pro combines desktop-class Tegra X1+ decoding, built-in Gigabit Ethernet, 3 GB RAM, and AI 4K upscaling so 4-screen Multi-View and USB DVR recording run effortlessly.',
+      },
+      {
+        question: 'Does Nvidia Shield TV Pro require Downloader to install TiviMate?',
+        answer:
+          'No. Because Nvidia Shield runs certified Google Android TV, TiviMate IPTV Player installs directly from the official Google Play Store in seconds.',
+      },
+      {
+        question: 'Can I test 4K sports bitrates on my Nvidia Shield before subscribing?',
+        answer:
+          'Yes. Request a 24-hour VIP test line on WhatsApp and test both 60FPS sports and Multi-View directly on your Shield Pro.',
+      },
+    ],
+  },
+  'android-tv-box': {
+    slug: 'android-tv-box',
+    name: 'Android TV & Google TV',
+    badge: 'Sony • TCL • Hisense • Formuler',
+    osName: 'Android TV / Google TV',
+    recommendedApps: ['TiviMate', 'IPTV Smarters Pro', 'IBO Player Pro', 'Sparkle TV'],
+    downloaderCode: '272483 / 78522',
+    headline: 'Best IPTV Setup for Android TV & Google TV Boxes (2026 Guide)',
+    subheadline:
+      'Step-by-step setup guide for Sony Bravia, TCL, Hisense, Chromecast 4K, Google TV Streamer, and Formuler Z11 using Play Store or Downloader codes.',
+    metaTitle: 'Android TV & Google TV IPTV Setup Guide (2026) — Best Players & Codes',
+    metaDesc:
+      'Install and optimize IPTV on Sony, TCL, Hisense Google TV, Formuler, and Chromecast 4K with TiviMate or Smarters Pro. Request a 24h test on WhatsApp.',
+    specs: [
+      { label: 'Supported Brands', value: 'Sony Bravia, TCL, Hisense, Xiaomi Mi Box, Formuler, Onn 4K' },
+      { label: 'Best IPTV Apps', value: 'TiviMate, IPTV Smarters Pro, IBO Player Pro' },
+      { label: 'Login Protocol', value: 'Xtream Codes API (Fast EPG & Catch-Up Sync)' },
+      { label: 'Network DNS', value: 'Private DNS / Static IP DNS 1.1.1.1 or 8.8.8.8' },
+    ],
+    steps: [
+      {
+        name: 'Install TiviMate or Downloader from Google Play Store',
+        text: 'Open Google Play Store on your Android TV or Google TV home screen, search for TiviMate (or Downloader by AFTVnews to install IPTV Smarters Pro code 78522).',
+      },
+      {
+        name: 'Connect Using RedStream Xtream Codes Credentials',
+        text: 'Select Xtream Codes Login and input your Server URL, Username, and Password delivered via WhatsApp support.',
+      },
+      {
+        name: 'Set Video Decoder to Hardware (HW) for HEVC Streams',
+        text: 'Open your player Playback settings and ensure Video Decoder is set to Hardware (HW) to keep 4K H.265 channels silky smooth.',
+      },
+      {
+        name: 'Configure Static DNS & Turn Off Unused Background Apps',
+        text: 'Switch TV Wi-Fi IP settings to Static DNS 1.1.1.1 and restrict background processes if using entry-level 2 GB RAM Google TV televisions.',
+      },
+    ],
+    tips: [
+      'Google TV televisions with 100 Mbps LAN ports often get faster burst throughput over 5 GHz Wi-Fi placed within clear line of sight of the router.',
+      'For Formuler Z11 Pro / Pro Max boxes, enter Xtream Codes inside the built-in MYTVOnline3 app for instant satellite-style EPG navigation.',
+    ],
+    faqs: [
+      {
+        question: 'Which IPTV app works best on Sony, TCL, and Hisense Google TV?',
+        answer:
+          'TiviMate gives the fastest channel switching and EPG grid on Android TV and Google TV, while IPTV Smarters Pro offers an intuitive Movies and Series layout for families.',
+      },
+      {
+        question: 'Can I run RedStream IPTV on Xiaomi TV Box S, Onn 4K, or Chromecast with Google TV?',
+        answer:
+          'Yes. Any Android TV or Google TV box running Android 9 or newer supports TiviMate, IBO Player Pro, and IPTV Smarters Pro with full 4K playback.',
+      },
+      {
+        question: 'Do I get technical help if I need assistance setting up my Android TV?',
+        answer:
+          'Yes—our support team guides you step-by-step on WhatsApp until your channels, EPG TV guide, and 4K VOD library load smoothly.',
       },
     ],
   },

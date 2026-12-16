@@ -33,11 +33,11 @@ export interface HomeCopy {
 
 export const homeCopyByLang: Record<Language, HomeCopy> = {
   en: {
-    badge: '4K Ultra HD • Anti-Freeze 9.0',
-    heroTitleLine1: 'Live Sports, Cinema & 4K TV.',
+    badge: '#1 Best 4K IPTV • Anti-Freeze 9.0',
+    heroTitleLine1: 'Best 4K IPTV Service.',
     heroTitleHighlight: 'Zero Buffering.',
     heroSubtitle:
-      'Stream 20,000+ live global channels and 60,000+ movies & series in native 4K 60fps across Smart TV, Firestick, Apple TV, and mobile.',
+      'Get the #1 rated RedStream™ 4K IPTV subscription with 20,000+ live global channels and 60,000+ movies & series on Smart TV, Firestick, Apple TV, and mobile.',
     heroPrimaryCta: 'Explore Plans & Pricing',
     heroSecondaryCta: 'Start 24h Live Test Pass',
     heroSpecs: ['5-Min Activation', '99.9% Server Uptime', '24/7 Engineer Support'],
@@ -74,7 +74,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'Optimized playlists for Smart TVs, streaming sticks, and mobile apps—set up in under 5 minutes.',
     pricing: {
       eyebrow: 'Simple & Transparent',
-      title: 'Choose Your RedStream Pass',
+      title: 'Choose Your 4K IPTV Subscription',
       subtitle: 'No hidden fees or contracts. Activate directly via WhatsApp.',
       step1: 'Choose Plan',
       step2: 'Confirm on WhatsApp',
@@ -106,11 +106,11 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     testimonialsSubtitle: '4.9 / 5 average rating across Smart TV, Firestick, and Apple TV setups.',
   },
   fr: {
-    badge: '4K Ultra HD • Anti-Freeze 9.0',
-    heroTitleLine1: 'Sport en Direct, Cinéma & TV 4K.',
+    badge: 'Meilleur IPTV 4K • Anti-Freeze 9.0',
+    heroTitleLine1: 'Meilleur Abonnement IPTV 4K.',
     heroTitleHighlight: 'Zéro Coupure.',
     heroSubtitle:
-      'Accédez à plus de 20 000 chaînes mondiales et 60 000 films & séries en 4K 60fps sur Smart TV, Firestick, Apple TV et mobile.',
+      'Profitez du meilleur abonnement IPTV RedStream™ : 20 000+ chaînes mondiales et 60 000 films & séries en 4K 60fps sur Smart TV, Firestick, Apple TV et mobile.',
     heroPrimaryCta: 'Voir les Offres & Tarifs',
     heroSecondaryCta: 'Pass Test 24h Immédiat',
     heroSpecs: ['Activation en 5 min', 'Disponibilité 99,9%', 'Support Humain 24/7'],
@@ -147,7 +147,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'Optimisé pour Samsung/LG Smart TV, Firestick, Android TV, Apple TV et PC.',
     pricing: {
       eyebrow: 'Tarifs Transparents',
-      title: 'Choisissez Votre Passe RedStream',
+      title: 'Choisissez Votre Abonnement IPTV 4K',
       subtitle: 'Sans engagement ni frais cachés. Activation rapide via WhatsApp.',
       step1: 'Choisir l’offre',
       step2: 'Confirmer sur WhatsApp',
@@ -179,11 +179,11 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     testimonialsSubtitle: 'Note moyenne de 4,9 / 5 sur Smart TV, Firestick et Apple TV.',
   },
   ar: {
-    badge: 'جودة 4K فائقة • تقنية Anti-Freeze 9.0',
-    heroTitleLine1: 'مباريات مباشرة، سينما وقنوات 4K.',
+    badge: 'أفضل سيرفر IPTV 4K • تقنية Anti-Freeze 9.0',
+    heroTitleLine1: 'أفضل اشتراك IPTV بجودة 4K.',
     heroTitleHighlight: 'بدون أي تقطيع.',
     heroSubtitle:
-      'شاهد أكثر من 20,000 قناة عالمية و 60,000 فيلم ومسلسل بدقة 4K بمعدل 60 إطار في الثانية على الشاشات الذكية و Firestick و Apple TV والهاتف.',
+      'احصل على أقوى اشتراك IPTV مستقر مع RedStream™: أكثر من 20,000 قناة مباشرة و60,000 فيلم ومسلسل بدقة 4K بمعدل 60 إطاراً على الشاشات الذكية و Firestick و Apple TV.',
     heroPrimaryCta: 'استكشف الباقات والأسعار',
     heroSecondaryCta: 'اطلب تجربة 24 ساعة الآن',
     heroSpecs: ['تفعيل في 5 دقائق', 'ثبات 99.9%', 'دعم فني بشري 24/7'],
@@ -220,7 +220,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'متوافق بالكامل مع Samsung و LG Smart TV و Firestick و Android TV و Apple TV.',
     pricing: {
       eyebrow: 'أسعار واضحة',
-      title: 'اختر باقة RedStream المناسبة لك',
+      title: 'اختر باقة اشتراك IPTV المناسبة لك',
       subtitle: 'بدون رسوم مخفية. تفعيل فوري ومباشر عبر واتساب.',
       step1: 'اختر الباقة',
       step2: 'أكّد عبر واتساب',
@@ -252,11 +252,11 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     testimonialsSubtitle: 'تقييم 4.9 / 5 عبر أجهزة Smart TV و Firestick و Apple TV.',
   },
   es: {
-    badge: '4K Ultra HD • Anti-Freeze 9.0',
-    heroTitleLine1: 'Deportes en Vivo, Cine y TV 4K.',
+    badge: 'Mejor IPTV 4K • Anti-Freeze 9.0',
+    heroTitleLine1: 'Mejor Servicio IPTV 4K.',
     heroTitleHighlight: 'Sin Cortes.',
     heroSubtitle:
-      'Disfruta de más de 20,000 canales en vivo y 60,000 películas y series en 4K 60fps para Smart TV, Firestick, Apple TV y móvil.',
+      'Consigue la mejor suscripción IPTV RedStream™ con más de 20,000 canales en vivo y 60,000 películas y series en 4K 60fps para Smart TV, Firestick y Apple TV.',
     heroPrimaryCta: 'Ver Planes y Precios',
     heroSecondaryCta: 'Pase de Prueba 24h',
     heroSpecs: ['Activación en 5 min', '99.9% Estabilidad', 'Soporte 24/7'],
@@ -280,7 +280,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'Optimizado para Samsung, LG, Firestick, Android TV, Apple TV y PC.',
     pricing: {
       eyebrow: 'Precios Claros',
-      title: 'Elige tu Plan RedStream',
+      title: 'Elige tu Suscripción IPTV 4K',
       subtitle: 'Sin cargos ocultos. Activación directa por WhatsApp.',
       step1: 'Elige tu Plan',
       step2: 'Confirma en WhatsApp',
@@ -312,11 +312,11 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     testimonialsSubtitle: 'Valoración de 4.9 / 5 en Smart TV, Firestick y Apple TV.',
   },
   de: {
-    badge: '4K Ultra HD • Anti-Freeze 9.0',
-    heroTitleLine1: 'Live-Sport, Kino & 4K TV.',
+    badge: 'Bestes 4K IPTV • Anti-Freeze 9.0',
+    heroTitleLine1: 'Bestes 4K IPTV Abo.',
     heroTitleHighlight: 'Ohne Ruckeln.',
     heroSubtitle:
-      'Streamen Sie über 20.000 Live-Sender und 60.000 Filme & Serien in nativem 4K 60fps auf Smart TV, Firestick, Apple TV und Mobilgeräten.',
+      'Testsieger 4K IPTV Anbieter RedStream™: Über 20.000 Live-Sender und 60.000 Filme & Serien in nativem 4K 60fps für Smart TV, Firestick und Apple TV.',
     heroPrimaryCta: 'Tarife & Preise ansehen',
     heroSecondaryCta: '24h Testzugang sichern',
     heroSpecs: ['Setup in 5 Min', '99,9% Uptime', '24/7 Support'],
@@ -340,7 +340,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'Optimiert für Samsung, LG, Firestick, Android TV, Apple TV und PC.',
     pricing: {
       eyebrow: 'Klare Preise',
-      title: 'Wählen Sie Ihren RedStream-Tarif',
+      title: 'Wählen Sie Ihr 4K IPTV Abo',
       subtitle: 'Keine versteckten Gebühren. Direkt per WhatsApp aktivieren.',
       step1: 'Tarif wählen',
       step2: 'Per WhatsApp bestätigen',
@@ -372,11 +372,11 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     testimonialsSubtitle: '4,9 / 5 Durchschnittsbewertung auf Smart TV und Firestick.',
   },
   nl: {
-    badge: '4K Ultra HD • Anti-Freeze 9.0',
-    heroTitleLine1: 'Live Sport, Cinema & 4K TV.',
+    badge: 'Beste 4K IPTV • Anti-Freeze 9.0',
+    heroTitleLine1: 'Beste 4K IPTV Abonnement.',
     heroTitleHighlight: 'Zonder Haperingen.',
     heroSubtitle:
-      'Stream meer dan 20.000 live zenders en 60.000 films & series in haarscherp 4K 60fps op Smart TV, Firestick, Apple TV en mobiel.',
+      'Het best beoordeelde RedStream™ IPTV abonnement met 20.000+ live zenders en 60.000+ films & series in 4K 60fps voor Smart TV, Firestick en Apple TV.',
     heroPrimaryCta: 'Bekijk Pakketten & Prijzen',
     heroSecondaryCta: 'Directe 24u Testpas',
     heroSpecs: ['Binnen 5 min actief', '99,9% Uptime', '24/7 Support'],
@@ -400,7 +400,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'Volledig geoptimaliseerd voor Samsung, LG, Firestick, Android TV en Apple TV.',
     pricing: {
       eyebrow: 'Transparante Prijzen',
-      title: 'Kies Uw RedStream Pakket',
+      title: 'Kies Uw 4K IPTV Abonnement',
       subtitle: 'Geen verborgen kosten. Activeer direct via WhatsApp.',
       step1: 'Kies Pakket',
       step2: 'Bevestig via WhatsApp',
@@ -432,11 +432,11 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     testimonialsSubtitle: '4,9 / 5 gemiddelde beoordeling op Smart TV en Firestick.',
   },
   ru: {
-    badge: '4K Ultra HD • Anti-Freeze 9.0',
-    heroTitleLine1: 'Прямой спорт, кино и ТВ 4K.',
+    badge: 'Лучшее 4K IPTV • Anti-Freeze 9.0',
+    heroTitleLine1: 'Лучшее 4K IPTV ТВ.',
     heroTitleHighlight: 'Без буферизации.',
     heroSubtitle:
-      'Смотрите более 20 000 телеканалов и 60 000 фильмов и сериалов в 4K 60fps на Smart TV, Firestick, Apple TV и смартфонах.',
+      'Надёжная подписка RedStream™ IPTV: более 20 000 телеканалов и 60 000 фильмов в 4K 60fps для Smart TV, Firestick, Apple TV и смартфонов.',
     heroPrimaryCta: 'Выбрать тариф',
     heroSecondaryCta: 'Тест-доступ на 24 часа',
     heroSpecs: ['Запуск за 5 минут', 'Аптайм 99.9%', 'Поддержка 24/7'],
@@ -460,7 +460,7 @@ export const homeCopyByLang: Record<Language, HomeCopy> = {
     devicesSubtitle: 'Поддержка Samsung, LG Smart TV, Firestick, Android TV, Apple TV и ПК.',
     pricing: {
       eyebrow: 'Прозрачные тарифы',
-      title: 'Выберите подписку RedStream',
+      title: 'Выберите подписку IPTV 4K',
       subtitle: 'Без скрытых комиссий. Мгновенная активация через WhatsApp.',
       step1: 'Выберите тариф',
       step2: 'Подтвердите в WhatsApp',
