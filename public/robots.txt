@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /api/seo/images/
+Disallow: /admin
+Disallow: /secret-seo-admin
+Disallow: /api/
 
 # Explicit Generative Engine Optimization (GEO) AI Crawlers
 User-agent: GPTBot

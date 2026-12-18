@@ -19,7 +19,7 @@ import {
 import DownloaderCodes from './DownloaderCodes';
 import PricingSection from './sections/PricingSection';
 import { useCheckout } from '../context/CheckoutContext';
-import { resolveStaticRouteSeo } from '../utils/schemaBuilder';
+import { buildGeoFaqs, resolveStaticRouteSeo } from '../utils/schemaBuilder';
 import { applySeoHead } from '../utils/seoHead';
 
 export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }) {
@@ -102,7 +102,7 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
           </div>
 
           {/* Quick Trust Badges */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-12 pt-8 border-t border-white/10 text-xs text-gray-300">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mt-12 pt-8 border-t border-white/10 text-xs text-gray-300">
             <div className="flex items-center gap-2">
               <CheckCircle2 size={16} className="text-[#FF1E27] shrink-0" />
               <span>Anti-Freeze 9.0 Active</span>
@@ -117,7 +117,11 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 size={16} className="text-[#FF1E27] shrink-0" />
-              <span>Instant Test Pass (€1.99)</span>
+              <span>Instant Test Pass ({config.currencySymbol}1.99)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Star size={16} className="text-amber-400 fill-amber-400 shrink-0" />
+              <span className="tabular-nums">4.9 / 5 Rating (284 Reviews)</span>
             </div>
           </div>
         </div>
@@ -236,32 +240,12 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
           </h2>
 
           <div className="space-y-4">
-            <div className="bg-[#141414] border border-white/10 rounded-xl p-5">
-              <h3 className="font-bold text-sm sm:text-base text-white mb-2">
-                Will RedStream work with my {config.name} internet provider?
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
-                Yes, completely. Our European server network dynamically bypasses deep packet inspection from {config.localISPs.join(', ')} so you enjoy high bitrate 4K streams with zero throttling.
-              </p>
-            </div>
-
-            <div className="bg-[#141414] border border-white/10 rounded-xl p-5">
-              <h3 className="font-bold text-sm sm:text-base text-white mb-2">
-                How do I receive my credentials?
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
-                Immediately after ordering, our human support team connects with you on WhatsApp (+212694843943) and delivers your Xtream Codes API login, M3U playlist, and EPG URL within 5 to 10 minutes.
-              </p>
-            </div>
-
-            <div className="bg-[#141414] border border-white/10 rounded-xl p-5">
-              <h3 className="font-bold text-sm sm:text-base text-white mb-2">
-                Can I try the service before buying the 12-month pass?
-              </h3>
-              <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">
-                Yes, we offer an instant 24-hour test pass for only €1.99 so you can test {config.localChannels.slice(0, 3).join(', ')} on your television or Firestick before committing.
-              </p>
-            </div>
+            {buildGeoFaqs(config).map((faq, idx) => (
+              <div key={idx} className="bg-[#141414] border border-white/10 rounded-xl p-5">
+                <h3 className="font-bold text-sm sm:text-base text-white mb-2">{faq.question}</h3>
+                <p className="text-xs sm:text-sm text-gray-400 leading-relaxed">{faq.answer}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>

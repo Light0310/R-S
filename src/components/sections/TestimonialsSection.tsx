@@ -62,7 +62,9 @@ export default function TestimonialsSection({
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
-            <span className="text-xs font-bold uppercase tracking-widest text-[#FF4D54]">Verified Reviews</span>
+            <span className="text-xs font-bold uppercase tracking-widest text-[#FF4D54] tabular-nums">
+              Verified Reviews • 4.9 / 5 (284 Customer Ratings)
+            </span>
             <h2 className="text-3xl sm:text-4xl font-black text-white mt-2">{title}</h2>
             <p className="text-zinc-400 text-sm sm:text-base mt-2 max-w-xl">{subtitle}</p>
           </div>

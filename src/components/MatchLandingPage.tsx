@@ -251,7 +251,7 @@ export default function MatchLandingPage() {
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#FF1E27] hover:bg-[#e0151e] text-white font-extrabold px-8 py-4 rounded-xl text-base transition-all shadow-[0_0_25px_rgba(255,30,39,0.35)] hover:scale-[1.02] cursor-pointer"
             >
               <PlayCircle size={18} />
-              <span>Get Instant 24h Match Pass</span>
+              <span>Get Instant 24h Match Pass (€1.99)</span>
             </button>
 
             <a

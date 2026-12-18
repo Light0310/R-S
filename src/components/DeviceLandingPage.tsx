@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, Cpu, MessageSquare, ArrowRight, Tv, Wrench, HelpCircle } from 'lucide-react';
 import { DEVICE_GUIDES, DEVICE_SLUGS } from '../data/deviceGuides';
 import { useCheckout } from '../context/CheckoutContext';
-import { BASE_ORIGIN, buildDeviceSchema } from '../utils/schemaBuilder';
+import { resolveStaticRouteSeo } from '../utils/schemaBuilder';
 import { applySeoHead } from '../utils/seoHead';
 import DownloaderCodes from './DownloaderCodes';
 import PricingSection from './sections/PricingSection';
@@ -16,17 +16,10 @@ export default function DeviceLandingPage({ deviceSlug }: { deviceSlug?: string 
 
   useEffect(() => {
     if (!device) return;
-    applySeoHead({
-      title: device.metaTitle,
-      description: device.metaDesc,
-      canonicalUrl: `${BASE_ORIGIN}/devices/${device.slug}`,
-      ogType: 'article',
-      ogImage: `${BASE_ORIGIN}/whatsapp_order_preview.png`,
-      lang: 'en',
-      dir: 'ltr',
-      hreflangs: [{ lang: 'en', href: `${BASE_ORIGIN}/devices/${device.slug}` }],
-      schemaGraph: buildDeviceSchema(device, BASE_ORIGIN),
-    });
+    const seo = resolveStaticRouteSeo(`/devices/${device.slug}`);
+    if (seo) {
+      applySeoHead(seo);
+    }
   }, [device]);
 
   if (!device) {

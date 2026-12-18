@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { resolvePostCover } from './BlogList';
 import { useCheckout } from '../context/CheckoutContext';
-import { BASE_ORIGIN, buildBlogPostSchema } from '../utils/schemaBuilder';
+import { BASE_ORIGIN, buildBlogPostSchema, resolveStructuredImageUrl } from '../utils/schemaBuilder';
 import { applySeoHead } from '../utils/seoHead';
 
 interface BlogPostProps {
@@ -38,9 +38,7 @@ export default function BlogPostComponent({ post, relatedPosts = [], lang, t }: 
   useEffect(() => {
     const postLang = post.lang || lang;
     const postUrl = `${BASE_ORIGIN}/${postLang}/blog/${post.slug}`;
-    const ogImageSrc = coverImage.startsWith('http')
-      ? coverImage
-      : `${BASE_ORIGIN}${coverImage}`;
+    const ogImageSrc = resolveStructuredImageUrl(post.cover_image, post.slug, BASE_ORIGIN, true);
 
     applySeoHead({
       title: `${post.title} | RedStream™`,

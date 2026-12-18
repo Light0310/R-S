@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BlogPost, Language, TranslationDictionary } from '../types';
 import { Search, Clock, ArrowRight, Sparkles, BookOpen, Calendar } from 'lucide-react';
 import { useCheckout } from '../context/CheckoutContext';
@@ -27,7 +27,8 @@ export function resolvePostCover(post: BlogPost): string {
 }
 
 export default function BlogList({ posts, lang, t }: BlogListProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams] = useSearchParams();
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('s') || '');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const { openCheckout } = useCheckout();
 

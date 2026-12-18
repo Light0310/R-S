@@ -12,9 +12,46 @@ function upsertMeta(attr: 'name' | 'property', key: string, content: string): vo
   el.setAttribute('content', content);
 }
 
+function dedupeSchemaGraph(schemaGraph: Record<string, unknown>): Record<string, unknown> {
+  const graph = schemaGraph['@graph'];
+  if (!Array.isArray(graph)) return schemaGraph;
+
+  const seenKeys = new Set<string>();
+  const deduped: unknown[] = [];
+
+  for (const rawNode of graph) {
+    if (!rawNode || typeof rawNode !== 'object') continue;
+    const node = rawNode as Record<string, unknown>;
+    const id = typeof node['@id'] === 'string' ? node['@id'] : '';
+    const type = typeof node['@type'] === 'string' ? node['@type'] : Array.isArray(node['@type']) ? node['@type'].join(',') : '';
+    const key = id ? `id:${id}` : type ? `type:${type}` : '';
+    if (key && seenKeys.has(key)) continue;
+    if (key) seenKeys.add(key);
+    deduped.push(node);
+  }
+
+  return { ...schemaGraph, '@graph': deduped };
+}
+
 export function applySeoHead(payload: Partial<RouteSeoPayload> & { title: string; canonicalUrl?: string; schemaGraph: Record<string, unknown> }): void {
   const origin = BASE_ORIGIN;
   const canonical = payload.canonicalUrl || `${origin}${window.location.pathname}`;
+  const cleanGraph = dedupeSchemaGraph(payload.schemaGraph);
+  const serializedSchema = JSON.stringify(cleanGraph);
+
+  // Remove any accidental extra/duplicate JSON-LD script tags so exactly one schema graph exists in DOM
+  document.querySelectorAll('script[type="application/ld+json"]').forEach(el => {
+    if (el.id !== SCHEMA_SCRIPT_ID) {
+      el.remove();
+    }
+  });
+
+  let schemaEl = document.getElementById(SCHEMA_SCRIPT_ID) as HTMLScriptElement | null;
+  const hreflangs: HreflangEntry[] = payload.hreflangs || [];
+  const nextSignature = `${canonical}|${payload.title}|${payload.lang || ''}|${serializedSchema}|${hreflangs.map(h => h.lang + h.href).join(',')}`;
+  if (schemaEl && schemaEl.dataset.seoSig === nextSignature) {
+    return;
+  }
 
   if (payload.lang) {
     document.documentElement.lang = payload.lang;
@@ -50,7 +87,6 @@ export function applySeoHead(payload: Partial<RouteSeoPayload> & { title: string
   canonicalEl.setAttribute('href', canonical);
   document.head.appendChild(canonicalEl);
 
-  const hreflangs: HreflangEntry[] = payload.hreflangs || [];
   hreflangs.forEach(entry => {
     const link = document.createElement('link');
     link.setAttribute('rel', 'alternate');
@@ -60,12 +96,12 @@ export function applySeoHead(payload: Partial<RouteSeoPayload> & { title: string
   });
 
   // Replace single unified JSON-LD script in-place
-  let schemaEl = document.getElementById(SCHEMA_SCRIPT_ID) as HTMLScriptElement | null;
   if (!schemaEl) {
     schemaEl = document.createElement('script');
     schemaEl.id = SCHEMA_SCRIPT_ID;
     schemaEl.type = 'application/ld+json';
     document.head.appendChild(schemaEl);
   }
-  schemaEl.text = JSON.stringify(payload.schemaGraph);
+  schemaEl.dataset.seoSig = nextSignature;
+  schemaEl.text = serializedSchema;
 }

@@ -1,4 +1,5 @@
 import { generateSvgThumbnail } from '../services/imageGenerator';
+import sharp from 'sharp';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -285,20 +286,50 @@ router.get('/blog-posts/:slug', async (req: Request, res: Response) => {
   }
 });
 
-// GET /images/:filename - Serves both :slug.svg and :slug.jpg cover images cleanly
+// GET /images/:filename - Serves :slug.svg, :slug.jpg, and rasterized :slug.png covers cleanly
 router.get('/images/:filename', async (req: Request, res: Response) => {
   const { filename } = req.params;
   const safeFilename = path.basename(filename);
   const slug = safeFilename.replace(/\.(svg|jpg|jpeg|png|webp)$/i, '');
+  const wantsPng = /\.png$/i.test(safeFilename);
+
+  const sendPngFromBuffer = async (inputBuf: Buffer): Promise<void> => {
+    try {
+      const pngBuffer = await sharp(inputBuf)
+        .resize(1200, 630, { fit: 'cover' })
+        .png({ quality: 90 })
+        .toBuffer();
+      res.writeHead(200, {
+        'Content-Type': 'image/png',
+        'Content-Length': pngBuffer.length,
+        'Cache-Control': 'public, max-age=31536000',
+      });
+      res.end(pngBuffer);
+    } catch {
+      const fallbackPng = path.join(process.cwd(), 'public', 'redstream_blog_cover.png');
+      if (fs.existsSync(fallbackPng)) {
+        res.setHeader('Content-Type', 'image/png');
+        res.setHeader('Cache-Control', 'public, max-age=31536000');
+        res.sendFile(fallbackPng);
+        return;
+      }
+      res.status(500).send('Image rasterization error');
+    }
+  };
 
   try {
     // 1. Check disk cache in src/content/blog/images first
     const imagesDir = path.join(process.cwd(), 'src', 'content', 'blog', 'images');
-    const diskCandidates = [safeFilename, `${slug}.svg`, `${slug}.jpg`, `${slug}.webp`];
+    const diskCandidates = [safeFilename, `${slug}.png`, `${slug}.jpg`, `${slug}.webp`, `${slug}.svg`];
     for (const candidate of diskCandidates) {
       const candidatePath = path.join(imagesDir, candidate);
       if (fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile()) {
         const ext = path.extname(candidate).toLowerCase();
+        if (wantsPng && ext !== '.png') {
+          const rawBuf = fs.readFileSync(candidatePath);
+          await sendPngFromBuffer(rawBuf);
+          return;
+        }
         const mime =
           ext === '.svg'
             ? 'image/svg+xml'
@@ -323,15 +354,28 @@ router.get('/images/:filename', async (req: Request, res: Response) => {
     }
 
     if (!imgData.startsWith('data:image')) {
+      // Handle local /public static SVG paths cleanly when PNG is requested for Rich Results
+      if (wantsPng && imgData.startsWith('/')) {
+        const publicAssetPath = path.join(process.cwd(), 'public', imgData.replace(/^\/+/, ''));
+        if (fs.existsSync(publicAssetPath) && fs.statSync(publicAssetPath).isFile()) {
+          await sendPngFromBuffer(fs.readFileSync(publicAssetPath));
+          return;
+        }
+      }
       res.redirect(imgData);
       return;
     }
 
     const isSvg = imgData.includes('svg+xml');
-    const contentType = isSvg ? 'image/svg+xml' : 'image/jpeg';
     const base64Data = imgData.replace(/^data:image\/\w+(\+xml)?;base64,/, '');
     const imgBuffer = Buffer.from(base64Data, 'base64');
 
+    if (wantsPng && isSvg) {
+      await sendPngFromBuffer(imgBuffer);
+      return;
+    }
+
+    const contentType = isSvg ? 'image/svg+xml' : imgData.includes('image/png') ? 'image/png' : 'image/jpeg';
     res.writeHead(200, {
       'Content-Type': contentType,
       'Content-Length': imgBuffer.length,

@@ -112,6 +112,46 @@ export function normalizeCanonicalPath(rawPath: string): string {
   return clean;
 }
 
+/**
+ * Resolves a Google Rich Results / OpenGraph safe raster image URL (.png/.jpg/.webp).
+ * SVG and inline data URIs are normalized to crawlable raster PNG endpoints.
+ */
+export function resolveStructuredImageUrl(
+  rawCover: string | undefined,
+  slug = '',
+  origin = BASE_ORIGIN,
+  isBlogPost = false
+): string {
+  const clean = (rawCover || '').trim();
+  const isSvgOrData = !clean || clean.startsWith('data:image') || /\.svg(\?.*)?$/i.test(clean);
+
+  if (isSvgOrData) {
+    if (isBlogPost && slug) {
+      return `${origin}/api/seo/images/${slug}.png`;
+    }
+    return isBlogPost ? `${origin}/redstream_blog_cover.png` : `${origin}/whatsapp_order_preview.png`;
+  }
+
+  if (/^https?:\/\//i.test(clean)) {
+    return clean;
+  }
+
+  return `${origin}${clean.startsWith('/') ? clean : `/${clean}`}`;
+}
+
+function inferCountryCodeFromCity(city: string): string {
+  const lower = (city || '').toLowerCase();
+  if (lower.includes('spain') || lower.includes('madrid') || lower.includes('barcelona')) return 'ES';
+  if (lower.includes('france') || lower.includes('paris') || lower.includes('marseille')) return 'FR';
+  if (lower.includes('england') || lower.includes('london') || lower.includes('liverpool') || lower.includes('manchester') || lower.includes('uk')) return 'GB';
+  if (lower.includes('germany') || lower.includes('munich') || lower.includes('berlin')) return 'DE';
+  if (lower.includes('italy') || lower.includes('milan') || lower.includes('rome') || lower.includes('turin')) return 'IT';
+  if (lower.includes('usa') || lower.includes('united states') || lower.includes('las vegas') || lower.includes('new york')) return 'US';
+  if (lower.includes('abu dhabi') || lower.includes('uae') || lower.includes('dubai')) return 'AE';
+  if (lower.includes('morocco') || lower.includes('casablanca') || lower.includes('rabat')) return 'MA';
+  return 'GB';
+}
+
 export function buildOrganizationNode(origin = BASE_ORIGIN): Record<string, unknown> {
   return {
     '@type': 'Organization',
@@ -122,8 +162,15 @@ export function buildOrganizationNode(origin = BASE_ORIGIN): Record<string, unkn
     logo: {
       '@type': 'ImageObject',
       url: `${origin}/android-chrome-512x512.png`,
+      width: 512,
+      height: 512,
     },
-    image: `${origin}/whatsapp_order_preview.png`,
+    image: {
+      '@type': 'ImageObject',
+      url: `${origin}/whatsapp_order_preview.png`,
+      width: 1200,
+      height: 800,
+    },
     description:
       '4K streaming platform powered by Anti-Freeze 9.0 routing with 20,000+ live channels and 60,000+ VOD titles.',
     contactPoint: {
@@ -157,9 +204,10 @@ export function buildWebsiteNode(origin = BASE_ORIGIN): Record<string, unknown> 
 }
 
 export function buildBreadcrumbNode(
-  items: Array<{ name: string; url: string }>
+  items: Array<{ name: string; url: string }>,
+  pageUrl?: string
 ): Record<string, unknown> {
-  return {
+  const node: Record<string, unknown> = {
     '@type': 'BreadcrumbList',
     itemListElement: items.map((item, idx) => ({
       '@type': 'ListItem',
@@ -168,6 +216,10 @@ export function buildBreadcrumbNode(
       item: item.url,
     })),
   };
+  if (pageUrl) {
+    node['@id'] = `${pageUrl}#breadcrumb`;
+  }
+  return node;
 }
 
 export function getUpcomingKickoffWindow(baseIso: string): { startDate: string; endDate: string } {
@@ -187,53 +239,50 @@ export function getUpcomingKickoffWindow(baseIso: string): { startDate: string; 
 }
 
 export function buildHomeSchema(lang: Language, origin = BASE_ORIGIN): Record<string, unknown> {
+  const meta = HOME_META_BY_LANG[lang] || HOME_META_BY_LANG.en;
   const faqData = faqTranslations[lang] || faqTranslations.en;
   const homeUrl = lang === 'en' ? `${origin}/` : `${origin}/${lang}/home`;
+  const appId = lang === 'en' ? `${origin}/#app` : `${homeUrl}#app`;
 
   const graph: Array<Record<string, unknown>> = [
     buildWebsiteNode(origin),
     buildOrganizationNode(origin),
     {
+      '@type': 'WebPage',
+      '@id': homeUrl,
+      url: homeUrl,
+      name: meta.title,
+      description: meta.description,
+      inLanguage: lang,
+      isPartOf: { '@id': `${origin}/#website` },
+      about: { '@id': appId },
+      primaryImageOfPage: {
+        '@type': 'ImageObject',
+        url: `${origin}/whatsapp_order_preview.png`,
+        width: 1200,
+        height: 800,
+      },
+      breadcrumb: { '@id': `${homeUrl}#breadcrumb` },
+    },
+    {
       '@type': 'SoftwareApplication',
-      '@id': `${origin}/#app`,
+      '@id': appId,
       name: 'RedStream™ Best 4K IPTV Service & Streaming Platform',
       applicationCategory: 'EntertainmentApplication',
       operatingSystem: 'Samsung Tizen, LG webOS, Amazon Fire OS, Android TV, Apple tvOS, iOS, Windows, macOS',
+      softwareVersion: '9.0',
+      inLanguage: lang,
       url: homeUrl,
       image: `${origin}/whatsapp_order_preview.png`,
+      author: { '@id': `${origin}/#organization` },
       publisher: { '@id': `${origin}/#organization` },
       offers: {
-        '@type': 'AggregateOffer',
+        '@type': 'Offer',
+        name: '1 Month 4K IPTV Subscription',
+        price: '12.00',
         priceCurrency: 'EUR',
-        lowPrice: '12.00',
-        highPrice: '49.00',
-        offerCount: '3',
-        offers: [
-          {
-            '@type': 'Offer',
-            name: '1 Month 4K Pass',
-            price: '12.00',
-            priceCurrency: 'EUR',
-            availability: 'https://schema.org/InStock',
-            url: `${homeUrl}#pricing`,
-          },
-          {
-            '@type': 'Offer',
-            name: '6 Months 4K Pass',
-            price: '39.00',
-            priceCurrency: 'EUR',
-            availability: 'https://schema.org/InStock',
-            url: `${homeUrl}#pricing`,
-          },
-          {
-            '@type': 'Offer',
-            name: '12 Months VIP 4K Pass',
-            price: '49.00',
-            priceCurrency: 'EUR',
-            availability: 'https://schema.org/InStock',
-            url: `${homeUrl}#pricing`,
-          },
-        ],
+        availability: 'https://schema.org/InStock',
+        url: `${homeUrl}#pricing`,
       },
       aggregateRating: {
         '@type': 'AggregateRating',
@@ -255,16 +304,16 @@ export function buildHomeSchema(lang: Language, origin = BASE_ORIGIN): Record<st
         },
       })),
     },
+    buildBreadcrumbNode(
+      lang === 'en'
+        ? [{ name: 'Home', url: `${origin}/` }]
+        : [
+            { name: 'Home', url: `${origin}/` },
+            { name: `RedStream ${lang.toUpperCase()}`, url: homeUrl },
+          ],
+      homeUrl
+    ),
   ];
-
-  if (lang !== 'en') {
-    graph.push(
-      buildBreadcrumbNode([
-        { name: 'Home', url: `${origin}/` },
-        { name: `RedStream ${lang.toUpperCase()}`, url: homeUrl },
-      ])
-    );
-  }
 
   return { '@context': 'https://schema.org', '@graph': graph };
 }
@@ -282,7 +331,7 @@ export function buildGeoFaqs(config: CountryConfig): Array<{ question: string; a
     },
     {
       question: 'Can I try the service before buying the 12-month pass?',
-      answer: `Yes, we offer an instant 24-hour test pass so you can test ${config.localChannels.slice(0, 3).join(', ')} on your Smart TV or Firestick before committing.`,
+      answer: `Yes, we offer an instant 24-hour test pass for ${config.currencySymbol}1.99 so you can test ${config.localChannels.slice(0, 3).join(', ')} on your Smart TV or Firestick before committing.`,
     },
   ];
 }
@@ -306,14 +355,6 @@ export function buildGeoSchema(config: CountryConfig, origin = BASE_ORIGIN): Rec
           '@type': 'Country',
           name: config.name,
         },
-        offers: {
-          '@type': 'Offer',
-          name: `12 Months ${config.name} VIP 4K Pass`,
-          price: '49.00',
-          priceCurrency: config.currency,
-          availability: 'https://schema.org/InStock',
-          url: `${pageUrl}#pricing`,
-        },
       },
       {
         '@type': 'SoftwareApplication',
@@ -321,14 +362,18 @@ export function buildGeoSchema(config: CountryConfig, origin = BASE_ORIGIN): Rec
         name: `RedStream™ 4K ${config.name}`,
         applicationCategory: 'EntertainmentApplication',
         operatingSystem: 'Samsung Tizen, LG webOS, Firestick, Apple TV, Android TV',
+        softwareVersion: '9.0',
+        inLanguage: config.lang,
         url: pageUrl,
+        image: `${origin}/whatsapp_order_preview.png`,
+        author: { '@id': `${origin}/#organization` },
         offers: {
-          '@type': 'AggregateOffer',
+          '@type': 'Offer',
+          name: `1 Month ${config.name} 4K Pass`,
+          price: '12.00',
           priceCurrency: config.currency,
-          lowPrice: '12.00',
-          highPrice: '49.00',
-          offerCount: '3',
           availability: 'https://schema.org/InStock',
+          url: `${pageUrl}#pricing`,
         },
         aggregateRating: {
           '@type': 'AggregateRating',
@@ -347,10 +392,13 @@ export function buildGeoSchema(config: CountryConfig, origin = BASE_ORIGIN): Rec
           acceptedAnswer: { '@type': 'Answer', text: f.answer },
         })),
       },
-      buildBreadcrumbNode([
-        { name: 'Home', url: `${origin}/` },
-        { name: `${config.name} 4K Portal`, url: pageUrl },
-      ]),
+      buildBreadcrumbNode(
+        [
+          { name: 'Home', url: `${origin}/` },
+          { name: `${config.name} 4K Portal`, url: pageUrl },
+        ],
+        pageUrl
+      ),
     ],
   };
 }
@@ -358,6 +406,7 @@ export function buildGeoSchema(config: CountryConfig, origin = BASE_ORIGIN): Rec
 export function buildMatchSchema(match: MatchEvent, origin = BASE_ORIGIN): Record<string, unknown> {
   const matchUrl = `${origin}/matches/${match.slug}`;
   const { startDate, endDate } = getUpcomingKickoffWindow(match.kickoffTime);
+  const validFrom = new Date(new Date(startDate).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   return {
     '@context': 'https://schema.org',
@@ -382,12 +431,17 @@ export function buildMatchSchema(match: MatchEvent, origin = BASE_ORIGIN): Recor
             address: {
               '@type': 'PostalAddress',
               addressLocality: match.city,
+              addressCountry: inferCountryCodeFromCity(match.city),
             },
           },
           {
             '@type': 'VirtualLocation',
             url: matchUrl,
           },
+        ],
+        performer: [
+          { '@type': 'SportsTeam', name: match.teamA.name },
+          { '@type': 'SportsTeam', name: match.teamB.name },
         ],
         competitor: [
           { '@type': 'SportsTeam', name: match.teamA.name },
@@ -399,6 +453,7 @@ export function buildMatchSchema(match: MatchEvent, origin = BASE_ORIGIN): Recor
           price: '1.99',
           priceCurrency: 'EUR',
           availability: 'https://schema.org/InStock',
+          validFrom,
           name: '24h VIP Match Test Pass',
         },
       },
@@ -421,11 +476,14 @@ export function buildMatchSchema(match: MatchEvent, origin = BASE_ORIGIN): Recor
           acceptedAnswer: { '@type': 'Answer', text: faq.answer },
         })),
       },
-      buildBreadcrumbNode([
-        { name: 'Home', url: `${origin}/` },
-        { name: 'Live Sports & Matches', url: `${origin}/matches` },
-        { name: match.title, url: matchUrl },
-      ]),
+      buildBreadcrumbNode(
+        [
+          { name: 'Home', url: `${origin}/` },
+          { name: 'Live Sports & Matches', url: `${origin}/matches` },
+          { name: match.title, url: matchUrl },
+        ],
+        matchUrl
+      ),
     ],
   };
 }
@@ -452,10 +510,13 @@ export function buildMatchesHubSchema(origin = BASE_ORIGIN): Record<string, unkn
           })),
         },
       },
-      buildBreadcrumbNode([
-        { name: 'Home', url: `${origin}/` },
-        { name: 'Live Sports & Matches', url: hubUrl },
-      ]),
+      buildBreadcrumbNode(
+        [
+          { name: 'Home', url: `${origin}/` },
+          { name: 'Live Sports & Matches', url: hubUrl },
+        ],
+        hubUrl
+      ),
     ],
   };
 }
@@ -491,10 +552,13 @@ export function buildDeviceSchema(device: DeviceGuideConfig, origin = BASE_ORIGI
           acceptedAnswer: { '@type': 'Answer', text: faq.answer },
         })),
       },
-      buildBreadcrumbNode([
-        { name: 'Home', url: `${origin}/` },
-        { name: device.name, url: pageUrl },
-      ]),
+      buildBreadcrumbNode(
+        [
+          { name: 'Home', url: `${origin}/` },
+          { name: device.name, url: pageUrl },
+        ],
+        pageUrl
+      ),
     ],
   };
 }
@@ -510,12 +574,24 @@ export function extractFaqsFromMarkdown(markdown: string): Array<{ question: str
     const headerMatch = lines[0]?.match(/^#{2,4}\s+(.+[?؟])$/);
     if (headerMatch && lines.length > 1) {
       const question = headerMatch[1].replace(/\*\*/g, '').trim();
-      const answerLines = lines
-        .slice(1)
-        .filter(l => !l.trim().startsWith('👉') && !l.trim().startsWith('#'))
+      const keptLines: string[] = [];
+      for (const rawLine of lines.slice(1)) {
+        const trimmed = rawLine.trim();
+        // Stop before horizontal dividers or WhatsApp CTA blockquotes
+        if (trimmed === '---' || trimmed === '***' || trimmed.startsWith('>') || trimmed.startsWith('👉')) {
+          break;
+        }
+        if (trimmed.startsWith('#') || trimmed.startsWith('![')) {
+          continue;
+        }
+        if (trimmed) keptLines.push(trimmed);
+      }
+
+      const answerLines = keptLines
         .join(' ')
         .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
         .replace(/[*_`]/g, '')
+        .replace(/\s{2,}/g, ' ')
         .trim();
       if (question.length >= 12 && answerLines.length >= 25) {
         faqs.push({ question, answer: answerLines.slice(0, 400) });
@@ -532,7 +608,7 @@ export function extractHowToStepsFromMarkdown(markdown: string): Array<{ name: s
   const regex = /^\d+\.\s+(?:\*\*([^*]+)\*\*[:\s-]*)?(.+)$/gm;
   let match: RegExpExecArray | null;
   while ((match = regex.exec(markdown)) !== null) {
-    const stepName = (match[1] || `Step ${steps.length + 1}`).trim();
+    const stepName = (match[1] || `Step ${steps.length + 1}`).replace(/[:\s]+$/, '').trim();
     const stepText = (match[2] || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim();
     if (stepText.length >= 15) {
       steps.push({ name: stepName, text: stepText });
@@ -558,14 +634,7 @@ export function buildBlogPostSchema(
 ): Record<string, unknown> {
   const lang = (post.lang || 'en') as Language;
   const postUrl = `${origin}/${lang}/blog/${post.slug}`;
-  const image = post.cover_image
-    ? post.cover_image.startsWith('http')
-      ? post.cover_image
-      : post.cover_image.startsWith('data:image')
-      ? `${origin}/api/seo/images/${post.slug}.svg`
-      : `${origin}${post.cover_image}`
-    : `${origin}/redstream_blog_cover.svg`;
-
+  const image = resolveStructuredImageUrl(post.cover_image, post.slug, origin, true);
   const datePublished = post.date || post.created_at || new Date().toISOString().split('T')[0];
 
   const graph: Array<Record<string, unknown>> = [
@@ -580,7 +649,14 @@ export function buildBlogPostSchema(
       headline: post.title,
       description: post.description || post.title,
       inLanguage: lang,
-      image: [image],
+      image: [
+        {
+          '@type': 'ImageObject',
+          url: image,
+          width: 1200,
+          height: 630,
+        },
+      ],
       datePublished,
       dateModified: datePublished,
       author: {
@@ -590,11 +666,14 @@ export function buildBlogPostSchema(
       },
       publisher: { '@id': `${origin}/#organization` },
     },
-    buildBreadcrumbNode([
-      { name: 'Home', url: lang === 'en' ? `${origin}/` : `${origin}/${lang}/home` },
-      { name: `Blog (${lang.toUpperCase()})`, url: `${origin}/${lang}/blog` },
-      { name: post.title, url: postUrl },
-    ]),
+    buildBreadcrumbNode(
+      [
+        { name: 'Home', url: lang === 'en' ? `${origin}/` : `${origin}/${lang}/home` },
+        { name: `Blog (${lang.toUpperCase()})`, url: `${origin}/${lang}/blog` },
+        { name: post.title, url: postUrl },
+      ],
+      postUrl
+    ),
   ];
 
   const faqs = extractFaqsFromMarkdown(post.content || '');
@@ -646,10 +725,13 @@ export function buildBlogListSchema(lang: Language, origin = BASE_ORIGIN): Recor
         url: pageUrl,
         isPartOf: { '@id': `${origin}/#website` },
       },
-      buildBreadcrumbNode([
-        { name: 'Home', url: lang === 'en' ? `${origin}/` : `${origin}/${lang}/home` },
-        { name: `Blog (${lang.toUpperCase()})`, url: pageUrl },
-      ]),
+      buildBreadcrumbNode(
+        [
+          { name: 'Home', url: lang === 'en' ? `${origin}/` : `${origin}/${lang}/home` },
+          { name: `Blog (${lang.toUpperCase()})`, url: pageUrl },
+        ],
+        pageUrl
+      ),
     ],
   };
 }
@@ -739,7 +821,7 @@ export function resolveStaticRouteSeo(rawPathname: string, origin = BASE_ORIGIN)
       title: meta.title,
       description: meta.description,
       canonicalUrl: `${origin}/${lang}/blog`,
-      ogImage: `${origin}/redstream_blog_cover.svg`,
+      ogImage: `${origin}/redstream_blog_cover.png`,
       ogType: 'website',
       lang,
       dir: lang === 'ar' ? 'rtl' : 'ltr',
@@ -837,10 +919,13 @@ export function resolveStaticRouteSeo(rawPathname: string, origin = BASE_ORIGIN)
         '@context': 'https://schema.org',
         '@graph': [
           buildOrganizationNode(origin),
-          buildBreadcrumbNode([
-            { name: 'Home', url: `${origin}/` },
-            { name: 'HTML Sitemap', url: `${origin}/sitemap` },
-          ]),
+          buildBreadcrumbNode(
+            [
+              { name: 'Home', url: `${origin}/` },
+              { name: 'HTML Sitemap', url: `${origin}/sitemap` },
+            ],
+            `${origin}/sitemap`
+          ),
         ],
       },
     };

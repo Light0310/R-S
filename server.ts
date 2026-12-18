@@ -18,6 +18,7 @@ import {
   HreflangEntry,
   normalizeCanonicalPath,
   resolveStaticRouteSeo,
+  resolveStructuredImageUrl,
   SUPPORTED_LANGUAGES,
 } from './src/utils/schemaBuilder';
 
@@ -202,6 +203,7 @@ async function startServer() {
 
     const content = `User-agent: *
 Allow: /
+Allow: /api/seo/images/
 Disallow: /admin
 Disallow: /secret-seo-admin
 Disallow: /api/
@@ -303,6 +305,7 @@ Sitemap: ${baseUrl}/sitemap.xml
 
     app.use(
       express.static(distPath, {
+        index: false,
         maxAge: '1y',
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('.html')) {
@@ -357,14 +360,7 @@ Sitemap: ${baseUrl}/sitemap.xml
             const safeTitle = escapeHtmlAttr(`${post.title} | RedStream™`);
             const safeDesc = escapeHtmlAttr(post.description || post.title);
             const postUrl = `${baseUrl}/${lang}/blog/${slug}`;
-            const blogImage = post.cover_image;
-            const fullImageUrl = blogImage
-              ? blogImage.startsWith('http')
-                ? blogImage
-                : blogImage.startsWith('data:image')
-                ? `${baseUrl}/api/seo/images/${slug}.svg`
-                : `${baseUrl}${blogImage}`
-              : `${baseUrl}/redstream_blog_cover.svg`;
+            const fullImageUrl = resolveStructuredImageUrl(post.cover_image, slug, baseUrl, true);
 
             // Only emit hreflang alternates for languages that genuinely have a published translation with the same slug
             const allPublished = await getAllBlogPosts('all', false);
@@ -377,6 +373,7 @@ Sitemap: ${baseUrl}/sitemap.xml
               .replace(/<html([^>]*)>/i, `<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
               .replace(/<title>.*?<\/title>/gi, `<title>${safeTitle}</title>`)
               .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${postUrl}" />`)
+              .replace(/<link\s+[^>]*hreflang="[^"]*"[^>]*>\s*/gi, '')
               .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/gi, `<meta name="description" content="${safeDesc}" />`)
               .replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:type" content="article" />`)
               .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${postUrl}" />`)
@@ -388,7 +385,7 @@ Sitemap: ${baseUrl}/sitemap.xml
               .replace(/<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:description" content="${safeDesc}" />`)
               .replace(/<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:image" content="${fullImageUrl}" />`)
               .replace(
-                /<script\s+id="redstream-schema"\s+type="application\/ld\+json">[\s\S]*?<\/script>/i,
+                /<script[^>]*(?:id="redstream-schema"[^>]*type="application\/ld\+json"|type="application\/ld\+json"[^>]*id="redstream-schema")[^>]*>[\s\S]*?<\/script>/i,
                 `<script id="redstream-schema" type="application/ld+json">${schemaJson}</script>`
               );
 
@@ -413,6 +410,7 @@ Sitemap: ${baseUrl}/sitemap.xml
           .replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, `<meta name="robots" content="${routeSeo.robots}" />`)
           .replace(/<title>.*?<\/title>/gi, `<title>${safeTitle}</title>`)
           .replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, `<link rel="canonical" href="${routeSeo.canonicalUrl}" />`)
+          .replace(/<link\s+[^>]*hreflang="[^"]*"[^>]*>\s*/gi, '')
           .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/gi, `<meta name="description" content="${safeDesc}" />`)
           .replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:type" content="${routeSeo.ogType}" />`)
           .replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/gi, `<meta property="og:url" content="${routeSeo.canonicalUrl}" />`)
@@ -424,7 +422,7 @@ Sitemap: ${baseUrl}/sitemap.xml
           .replace(/<meta\s+property="twitter:description"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:description" content="${safeDesc}" />`)
           .replace(/<meta\s+property="twitter:image"\s+content="[^"]*"\s*\/?>/gi, `<meta property="twitter:image" content="${routeSeo.ogImage}" />`)
           .replace(
-            /<script\s+id="redstream-schema"\s+type="application\/ld\+json">[\s\S]*?<\/script>/i,
+            /<script[^>]*(?:id="redstream-schema"[^>]*type="application\/ld\+json"|type="application\/ld\+json"[^>]*id="redstream-schema")[^>]*>[\s\S]*?<\/script>/i,
             `<script id="redstream-schema" type="application/ld+json">${schemaJson}</script>`
           );
 
