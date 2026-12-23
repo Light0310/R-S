@@ -76,7 +76,7 @@ export default function SocialProofWidget() {
 
   return (
     <div
-      className={`fixed bottom-4 left-4 z-30 max-w-[300px] sm:max-w-[330px] transition-all duration-500 ease-out transform ${
+      className={`fixed bottom-20 sm:bottom-4 left-4 z-30 max-w-[calc(100vw-2rem)] sm:max-w-[330px] transition-all duration-500 ease-out transform ${
         isVisible ? 'opacity-100 translate-y-0 scale-100 pointer-events-auto' : 'opacity-0 translate-y-4 scale-95 pointer-events-none'
       }`}
       aria-live="polite"

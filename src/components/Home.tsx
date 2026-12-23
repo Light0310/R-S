@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Tv,
   Smartphone,
@@ -96,9 +96,19 @@ interface HomeProps {
 export default function Home({ currentLang = 'en' }: HomeProps) {
   useGeoLocation();
   const { openCheckout } = useCheckout();
+  const location = useLocation();
   const [scrollProgress, setScrollProgress] = useState(0);
   const [latestGuides, setLatestGuides] = useState<HomeLatestGuide[]>(() => getInitialLatestGuides(currentLang));
   const copy = homeCopyByLang[currentLang] || homeCopyByLang.en;
+
+  useEffect(() => {
+    if (location.hash === '#pricing') {
+      const timer = setTimeout(() => {
+        document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+      return () => clearTimeout(timer);
+    }
+  }, [location.hash, currentLang]);
 
   useEffect(() => {
     setLatestGuides(getInitialLatestGuides(currentLang));
@@ -190,12 +200,39 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
 
                 <button
                   type="button"
-                  onClick={() => openCheckout({ planId: 'trial', contextNote: 'Hero 24h Live Pass' })}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 text-white font-bold text-sm sm:text-base px-6 py-4 rounded-xl transition-all cursor-pointer"
+                  onClick={() => openCheckout({ planId: '12months', contextNote: 'Hero VIP Pack' })}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 text-white font-bold text-sm sm:text-base px-6 py-4 rounded-xl transition-all cursor-pointer tabular-nums"
                 >
                   <Play className="w-4 h-4 text-[#FF1E27] fill-[#FF1E27]" />
                   <span>{copy.heroSecondaryCta}</span>
                 </button>
+              </div>
+
+              {/* Above-the-Fold Quick Packs Strip (stops 1-month-only bias right in the hero) */}
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 pt-1">
+                {[
+                  { id: '12months' as const, label: `${copy.pricing.plans.m12Name} • €49`, badge: '-66%', highlight: true },
+                  { id: '6months' as const, label: `${copy.pricing.plans.m6Name} • €39`, badge: '-46%', highlight: false },
+                  { id: '1month' as const, label: `${copy.pricing.plans.m1Name} • €12`, badge: null, highlight: false },
+                ].map(pack => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => openCheckout({ planId: pack.id, contextNote: 'Hero Pack Quick-Select' })}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums ${
+                      pack.highlight
+                        ? 'bg-[#FF1E27]/20 hover:bg-[#FF1E27]/30 border border-[#FF1E27]/50 text-white'
+                        : 'bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-200'
+                    }`}
+                  >
+                    <span>{pack.label}</span>
+                    {pack.badge && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold">
+                        {pack.badge}
+                      </span>
+                    )}
+                  </button>
+                ))}
               </div>
 
               {/* Specs Line */}
@@ -271,13 +308,16 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
         </div>
       </section>
 
-      {/* 3. LIVE MATCHES 4K RAIL */}
+      {/* 3. PACKS & PRICING RIGHT AT THE BEGINNING */}
+      <PricingSection copy={copy.pricing} lang={currentLang} />
+
+      {/* 4. LIVE MATCHES 4K RAIL */}
       <LiveMatchesBanner currentLang={currentLang} />
 
-      {/* 4. TRENDING ENTERTAINMENT GRID ARTS */}
+      {/* 5. TRENDING ENTERTAINMENT GRID ARTS */}
       <TrendingShowcase title={copy.showcaseTitle} subtitle={copy.showcaseSubtitle} />
 
-      {/* 5. INFRASTRUCTURE & CAPABILITIES */}
+      {/* 6. INFRASTRUCTURE & CAPABILITIES */}
       <section id="features" className="py-20 bg-[#07070a] border-t border-white/[0.06]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-12">
@@ -304,7 +344,7 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
         </div>
       </section>
 
-      {/* 6. DEVICE COMPATIBILITY + DOWNLOADER CODES */}
+      {/* 7. DEVICE COMPATIBILITY + DOWNLOADER CODES */}
       <section id="compatibility" className="py-16 bg-[#060608] border-t border-white/[0.06]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-2xl mx-auto mb-10">
@@ -330,9 +370,6 @@ export default function Home({ currentLang = 'en' }: HomeProps) {
       </section>
 
       <DownloaderCodes currentLang={currentLang} />
-
-      {/* 7. UNIFIED PRICING */}
-      <PricingSection copy={copy.pricing} />
 
       {/* 8. RESTORED VERIFIED TESTIMONIALS */}
       <TestimonialsSection title={copy.testimonialsTitle} subtitle={copy.testimonialsSubtitle} />

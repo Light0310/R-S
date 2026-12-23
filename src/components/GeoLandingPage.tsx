@@ -36,8 +36,14 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
       if (seo) {
         applySeoHead(seo);
       }
+      if (location.hash === '#pricing') {
+        const timer = setTimeout(() => {
+          document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+        return () => clearTimeout(timer);
+      }
     }
-  }, [config]);
+  }, [config, location.hash]);
 
   if (!config) {
     return (
@@ -76,29 +82,33 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
           </p>
 
           <div className="flex flex-wrap items-center gap-4">
+            <a
+              href="#pricing"
+              onClick={e => {
+                e.preventDefault();
+                document.getElementById('pricing')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              className="px-6 py-3.5 bg-[#FF1E27] hover:bg-[#d91921] text-white font-bold rounded-xl transition-all shadow-[0_0_25px_rgba(255,30,39,0.4)] flex items-center gap-2 text-sm sm:text-base cursor-pointer"
+            >
+              <span>View {config.name} Packs &amp; Pay</span>
+              <ArrowRight size={16} />
+            </a>
+
             <button
               type="button"
               onClick={() =>
                 openCheckout({
-                  planId: 'trial',
+                  planId: '12months',
                   currencySymbol: config.currencySymbol,
                   currencyCode: config.currency,
                   contextNote: `${config.name} Server`,
                 })
               }
-              className="px-6 py-3.5 bg-[#FF1E27] hover:bg-[#d91921] text-white font-bold rounded-xl transition-all shadow-[0_0_25px_rgba(255,30,39,0.4)] flex items-center gap-2 text-sm sm:text-base cursor-pointer"
+              className="px-6 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold rounded-xl transition-all flex items-center gap-2 text-sm sm:text-base cursor-pointer tabular-nums"
             >
               <MessageSquare size={18} />
-              <span>Instant WhatsApp Activation</span>
-              <ArrowRight size={16} />
+              <span>12 Months VIP ({config.currencySymbol}49)</span>
             </button>
-            
-            <a
-              href="#pricing"
-              className="px-6 py-3.5 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold rounded-xl transition-all text-sm sm:text-base cursor-pointer"
-            >
-              View {config.name} Pricing
-            </a>
           </div>
 
           {/* Quick Trust Badges */}
@@ -127,8 +137,21 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
         </div>
       </section>
 
+      {/* Packs Right at Beginning on Regional Landing Pages */}
+      <PricingSection
+        currencySymbol={config.currencySymbol}
+        currencyCode={config.currency}
+        contextNote={`${config.name} Portal`}
+        lang={config.lang}
+        copy={{
+          eyebrow: 'Transparent Pricing',
+          title: `Choose Your ${config.name} VIP Pack`,
+          subtitle: 'All packs include 20,000+ Live Channels & 60,000+ Movies & Series (4K VOD).',
+        }}
+      />
+
       {/* Local Channels & Sports Highlight */}
-      <section className="py-16 max-w-6xl mx-auto px-4 sm:px-6">
+      <section className="py-16 max-w-6xl mx-auto px-4 sm:px-6 border-t border-white/5">
         <div className="text-center max-w-3xl mx-auto mb-12">
           <h2 className="text-2xl sm:text-4xl font-extrabold mb-4">
             Exclusive {config.name} Live Sports & Premium Channels
@@ -219,18 +242,6 @@ export default function GeoLandingPage({ countrySlug }: { countrySlug?: string }
 
       {/* Downloader Codes Component */}
       <DownloaderCodes />
-
-      {/* Shared Pricing Table Section */}
-      <PricingSection
-        currencySymbol={config.currencySymbol}
-        currencyCode={config.currency}
-        contextNote={`${config.name} Portal`}
-        copy={{
-          eyebrow: 'Transparent Pricing',
-          title: `Choose Your ${config.name} VIP Plan`,
-          subtitle: 'Instant WhatsApp delivery with M3U, Xtream Codes, and step-by-step setup.',
-        }}
-      />
 
       {/* Regional FAQ Section */}
       <section className="py-16 bg-[#0c0c0c] border-t border-white/5">

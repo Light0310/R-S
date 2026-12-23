@@ -20,13 +20,13 @@ const navLabels: Record<
   Language,
   { home: string; live: string; showcase: string; pricing: string; devices: string; blog: string; cta: string }
 > = {
-  en: { home: 'Home', live: 'Live 4K', showcase: 'Catalog', pricing: 'Plans', devices: 'Devices', blog: 'Guides', cta: 'Get Access' },
-  fr: { home: 'Accueil', live: 'Direct 4K', showcase: 'Catalogue', pricing: 'Tarifs', devices: 'Appareils', blog: 'Guides', cta: 'Essai 24h' },
-  ar: { home: 'الرئيسية', live: 'مباريات 4K', showcase: 'المكتبة', pricing: 'الباقات', devices: 'الأجهزة', blog: 'المقالات', cta: 'اشترك الآن' },
-  es: { home: 'Inicio', live: 'Directo 4K', showcase: 'Catálogo', pricing: 'Planes', devices: 'Dispositivos', blog: 'Guías', cta: 'Obtener Pase' },
-  de: { home: 'Start', live: 'Live 4K', showcase: 'Katalog', pricing: 'Tarife', devices: 'Geräte', blog: 'Guides', cta: 'Jetzt testen' },
-  nl: { home: 'Home', live: 'Live 4K', showcase: 'Aanbod', pricing: 'Pakketten', devices: 'Apparaten', blog: 'Gidsen', cta: 'Probeer 24u' },
-  ru: { home: 'Главная', live: 'Спорт 4K', showcase: 'Каталог', pricing: 'Тарифы', devices: 'Устройства', blog: 'Блог', cta: 'Подключить' },
+  en: { home: 'Home', live: 'Live 4K', showcase: 'Catalog', pricing: 'Packs', devices: 'Devices', blog: 'Guides', cta: 'View Packs' },
+  fr: { home: 'Accueil', live: 'Direct 4K', showcase: 'Catalogue', pricing: 'Les Packs', devices: 'Appareils', blog: 'Guides', cta: 'Voir les Packs' },
+  ar: { home: 'الرئيسية', live: 'مباريات 4K', showcase: 'المكتبة', pricing: 'الباقات', devices: 'الأجهزة', blog: 'المقالات', cta: 'عرض الباقات' },
+  es: { home: 'Inicio', live: 'Directo 4K', showcase: 'Catálogo', pricing: 'Packs', devices: 'Dispositivos', blog: 'Guías', cta: 'Ver Packs' },
+  de: { home: 'Start', live: 'Live 4K', showcase: 'Katalog', pricing: 'Pakete', devices: 'Geräte', blog: 'Guides', cta: 'Pakete' },
+  nl: { home: 'Home', live: 'Live 4K', showcase: 'Aanbod', pricing: 'Pakketten', devices: 'Apparaten', blog: 'Gidsen', cta: 'Pakketten' },
+  ru: { home: 'Главная', live: 'Спорт 4K', showcase: 'Каталог', pricing: 'Тарифы', devices: 'Устройства', blog: 'Блог', cta: 'Тарифы' },
 };
 
 interface NavbarProps {
@@ -49,12 +49,10 @@ export default function Navbar({ currentLang }: NavbarProps) {
 
   const scrollToSection = (sectionId: string) => {
     setMobileMenuOpen(false);
-    if (isHomeRoute) {
-      const el = document.getElementById(sectionId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        return;
-      }
+    const localEl = document.getElementById(sectionId);
+    if (localEl) {
+      localEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
     }
     navigate(`${homePath}#${sectionId}`);
     setTimeout(() => {
@@ -208,10 +206,10 @@ export default function Navbar({ currentLang }: NavbarProps) {
             )}
           </div>
 
-          {/* Primary Single CTA */}
+          {/* Primary Single CTA -> Directs cleanly to Packs / Pricing */}
           <button
             type="button"
-            onClick={() => openCheckout({ planId: 'trial' })}
+            onClick={() => scrollToSection('pricing')}
             className="hidden sm:inline-flex items-center justify-center bg-[#FF1E27] hover:bg-[#e0151e] active:scale-[0.98] text-white text-xs font-bold px-4 py-2 rounded-lg transition-all shadow-[0_4px_16px_rgba(255,30,39,0.28)] cursor-pointer whitespace-nowrap"
           >
             {labels.cta}
@@ -271,10 +269,7 @@ export default function Navbar({ currentLang }: NavbarProps) {
           <div className="pt-2">
             <button
               type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                openCheckout({ planId: 'trial' });
-              }}
+              onClick={() => scrollToSection('pricing')}
               className="w-full py-3 rounded-xl bg-[#FF1E27] text-white font-bold text-sm cursor-pointer"
             >
               {labels.cta}

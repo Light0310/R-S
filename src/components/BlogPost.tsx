@@ -244,25 +244,75 @@ export default function BlogPostComponent({ post, relatedPosts = [], lang, t }: 
                 </div>
               )}
 
-              {/* Dual Checkout Trial Card */}
-              <div className="bg-gradient-to-b from-[#17090d] to-[#0e0e13] border border-[#FF1E27]/30 rounded-2xl p-6 space-y-4 shadow-xl">
+              {/* Quick Packs Conversion Card (shows clear 12m/6m/1m packs right beside article) */}
+              <div className="bg-gradient-to-b from-[#17090d] to-[#0e0e13] border border-[#FF1E27]/35 rounded-2xl p-6 space-y-4 shadow-xl">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FF4D54]">
                   <Sparkles size={14} />
-                  <span>Instant 4K Access</span>
+                  <span>
+                    {lang === 'fr' ? 'Packs Streaming 4K' : lang === 'ar' ? 'باقات 4K الفورية' : '4K Streaming Packs'}
+                  </span>
                 </div>
                 <h4 className="text-lg font-black text-white leading-snug">
-                  Try 20,000+ Live Channels &amp; 60,000+ VOD for 24 Hours
+                  {lang === 'fr'
+                    ? '60 000+ Films, Séries VOD & 20 000+ Chaînes'
+                    : lang === 'ar'
+                    ? '+60,000 فيلم ومسلسل و+20,000 قناة 4K'
+                    : '60,000+ Movies, Series & 20,000+ Live Channels'}
                 </h4>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  Test Anti-Freeze 9.0 speed on your Smart TV, Firestick, or Apple TV before subscribing.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openCheckout({ planId: 'trial', contextNote: `Guide: ${post.title}` })}
-                  className="w-full py-3.5 px-4 rounded-xl bg-[#FF1E27] hover:bg-[#e0151e] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg shadow-[#FF1E27]/25 cursor-pointer"
+                <div className="space-y-2">
+                  {[
+                    {
+                      id: '12months' as const,
+                      label: lang === 'fr' ? '12 Mois VIP' : lang === 'ar' ? '12 شهراً VIP' : '12 Months VIP',
+                      sub: lang === 'fr' ? '4,08€/mois • -66%' : '€4.08/mo • -66%',
+                      price: '€49',
+                      best: true,
+                    },
+                    {
+                      id: '6months' as const,
+                      label: lang === 'fr' ? '6 Mois' : lang === 'ar' ? '6 أشهر' : '6 Months',
+                      sub: lang === 'fr' ? '6,50€/mois • -46%' : '€6.50/mo • -46%',
+                      price: '€39',
+                      best: false,
+                    },
+                    {
+                      id: '1month' as const,
+                      label: lang === 'fr' ? '1 Mois' : lang === 'ar' ? 'شهر واحد' : '1 Month',
+                      sub: lang === 'fr' ? 'Sans engagement' : 'Flexible',
+                      price: '€12',
+                      best: false,
+                    },
+                  ].map(pack => (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      onClick={() => openCheckout({ planId: pack.id, contextNote: `Guide: ${post.title}` })}
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-start transition-all cursor-pointer tabular-nums ${
+                        pack.best
+                          ? 'bg-[#FF1E27]/20 hover:bg-[#FF1E27]/30 border-[#FF1E27] text-white'
+                          : 'bg-white/[0.04] hover:bg-white/[0.09] border-white/10 text-zinc-200'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-extrabold">{pack.label}</div>
+                        <div className="text-[11px] text-zinc-400">{pack.sub}</div>
+                      </div>
+                      <span className="text-sm font-black text-white">{pack.price} →</span>
+                    </button>
+                  ))}
+                </div>
+                <Link
+                  to={`${lang === 'en' ? '/' : `/${lang}/home`}#pricing`}
+                  className="w-full py-3 px-4 rounded-xl bg-[#FF1E27] hover:bg-[#e0151e] text-white font-bold text-xs uppercase tracking-wider transition-all shadow-lg shadow-[#FF1E27]/25 flex items-center justify-center gap-1.5"
                 >
-                  Start 24h Trial on WhatsApp
-                </button>
+                  <span>
+                    {lang === 'fr'
+                      ? 'Voir tous les Packs & Paiement'
+                      : lang === 'ar'
+                      ? 'عرض الباقات وإتمام الدفع'
+                      : 'View All Packs & Pay'}
+                  </span>
+                </Link>
               </div>
 
               {/* Device Support Card */}
